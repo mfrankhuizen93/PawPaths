@@ -171,11 +171,19 @@ function parseLink(
 
   if (labelEnd < 0 || content[labelEnd + 1] !== "(") return null;
 
-  const hrefEnd = content.indexOf(")", hrefStart);
+  let depth = 1;
+  let hrefEnd = hrefStart;
+  for (; hrefEnd < content.length; hrefEnd++) {
+    if (content[hrefEnd] === "(") depth++;
+    if (content[hrefEnd] === ")") depth--;
+    if (depth === 0) break;
+  }
+  if (depth !== 0) return null;
+
   const text = content.slice(start + 1, labelEnd);
   const href = content.slice(hrefStart, hrefEnd);
 
-  if (hrefEnd < 0 || !text.trim() || !isSafeHref(href)) return null;
+  if (!text.trim() || !isSafeHref(href)) return null;
 
   return {
     node: { type: "link", text, href },
