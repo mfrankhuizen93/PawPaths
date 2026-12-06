@@ -60,6 +60,13 @@ test("renders semantic formatting, lists, quotes and secure external links", asy
   assert.match(html, /rel="noopener noreferrer"/);
 });
 
+test("renders the complete Amsterdam URL and only its label as text", async () => {
+  const href = "https://nl.wikipedia.org/wiki/Amsterdam_(gemeente)";
+  const html = await render(`[Amsterdam](${href})`);
+  assert.equal(html.match(/<a\b[^>]*\bhref="([^"]*)"/)?.[1], href);
+  assert.equal(html.replace(/<[^>]*>/g, ""), "Amsterdam");
+});
+
 test("escapes raw HTML and never renders unsafe Markdown links as anchors", async () => {
   const html = await render(
     "<img src=x onerror=alert(1)>\n<script>alert(1)</script>\n[bad](javascript:alert) [bad](data:text/html,test)",
