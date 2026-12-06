@@ -40,6 +40,8 @@ A quiet woodland loop.
 test("allows only supported links and rejects browser-normalized unsafe URLs", () => {
   for (const href of [
     "https://example.com/path?q=1&x=2",
+    "https://nl.wikipedia.org/wiki/Amsterdam_(gemeente)",
+    "/routes/(north(inner))/map",
     "http://example.com",
     "mailto:hello@example.com",
     "/location/park",
@@ -49,6 +51,7 @@ test("allows only supported links and rejects browser-normalized unsafe URLs", (
     ]);
   }
   for (const href of [
+    "javascript:alert(1)",
     "javascript:alert",
     "JaVaScRiPt:alert",
     "data:text/html,test",
@@ -75,6 +78,7 @@ test("keeps malformed tokens and HTML literal", () => {
   for (const text of [
     "**unfinished",
     "[missing](",
+    "[missing](/routes/(north)",
     "<script>alert(1)</script>",
     "[bad](javascript:alert)",
   ])
