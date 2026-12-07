@@ -2,8 +2,8 @@ import type { NavigationMenuItem } from "@nuxt/ui/components/NavigationMenu.vue"
 
 const baseNavigationItems = [
   {
-    label: "Explore",
-    icon: "i-lucide-map-pin",
+    label: "Discover",
+    icon: "i-lucide-compass",
     to: "/",
   },
 ] satisfies NavigationMenuItem[];
