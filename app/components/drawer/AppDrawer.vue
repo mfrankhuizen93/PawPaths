@@ -7,6 +7,7 @@ const props = withDefaults(
     loading?: boolean;
     dirty?: boolean;
     fullHeight?: boolean;
+    scrollBody?: boolean;
   }>(),
   {
     title: undefined,
@@ -14,6 +15,7 @@ const props = withDefaults(
     loading: false,
     dirty: false,
     fullHeight: false,
+    scrollBody: true,
   },
 );
 
@@ -61,7 +63,10 @@ const drawerUi = computed(() => ({
   ],
   header: "shrink-0",
   body: props.fullHeight
-    ? "min-h-0 flex-1 overflow-y-auto"
+    ? [
+        "min-h-0 flex-1",
+        props.scrollBody ? "overflow-y-auto" : "overflow-hidden",
+      ]
     : "max-h-[calc(100dvh-12rem)] overflow-y-auto",
   footer: "shrink-0",
   handle: "mt-3 h-1.5 w-10 rounded-full",

@@ -680,6 +680,7 @@ watch(
     <AppDrawer
       :dirty="hasUnsavedLocationChanges"
       full-height
+      :scroll-body="false"
       :open="isLocationDrawerOpen"
       :title="selectedLocation?.name"
       @update:open="isLocationDrawerOpen = $event"
@@ -760,6 +761,7 @@ watch(
           :contained="false"
           :error="contributionError"
           form-id="location-detail-form"
+          scroll-panel
           :message="contributionMessage"
           :readonly="locationMode === 'view'"
           :reset-key="`${selectedLocation.id}-${locationMode}`"
