@@ -1,7 +1,18 @@
 <script setup lang="ts">
 import type { LocationListItem } from "#shared/types/locations";
-defineProps<{ location: LocationListItem }>();
-defineEmits<{ select: [location: LocationListItem] }>();
+import { getLocationPath } from "#shared/utils/location-route";
+
+const props = defineProps<{ location: LocationListItem }>();
+const route = useRoute();
+const detailLink = computed(() => {
+  const query = { ...route.query };
+  delete query.location;
+  return {
+    path: getLocationPath(props.location),
+    query,
+    state: { fromLocationSearch: true },
+  };
+});
 </script>
 
 <template>
@@ -14,7 +25,7 @@ defineEmits<{ select: [location: LocationListItem] }>();
       variant="ghost"
       trailing-icon="i-lucide-chevron-right"
       :ui="{ trailingIcon: 'text-dimmed shrink-0' }"
-      @click="$emit('select', location)"
+      :to="detailLink"
     >
       <img
         v-if="location.photos?.[0]?.url"

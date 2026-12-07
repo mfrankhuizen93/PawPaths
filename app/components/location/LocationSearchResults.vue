@@ -11,10 +11,7 @@ const props = defineProps<{
   loadMoreError: string;
   loadMore: () => Promise<void>;
 }>();
-defineEmits<{
-  select: [location: LocationListItem];
-  clear: [];
-}>();
+defineEmits<{ clear: [] }>();
 const scrollContainer = useTemplateRef<HTMLElement>("scrollContainer");
 useInfiniteScroll(scrollContainer, () => props.loadMore(), {
   distance: 300,
@@ -42,7 +39,6 @@ watch(
           v-for="location in locations"
           :key="location.id"
           :location="location"
-          @select="$emit('select', $event)"
         />
         <AppEmptyState
           v-if="!locations.length"
