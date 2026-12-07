@@ -230,13 +230,18 @@ const locationsQuery = computed<LocationFilters & { limit: number }>(
   },
 );
 
-const { data, error, pending, refresh } = await useFetch<LocationsResponse>(
-  "/api/locations",
-  {
-    query: locationsQuery,
-  },
-);
+const {
+  data,
+  error,
+  status: listStatus,
+  refresh,
+} = await useLazyFetch<LocationsResponse>("/api/locations", {
+  query: locationsQuery,
+});
 
+const pending = computed(
+  () => listStatus.value === "idle" || listStatus.value === "pending",
+);
 const locations = ref<LocationListItem[]>([]);
 const total = ref(0);
 const slug = computed(() => {
@@ -607,6 +612,7 @@ watch(
     <div class="relative min-h-0 flex-1">
       <LocationSearchResults
         v-if="searchMode === 'list'"
+        v-show="!error"
         :locations="locations"
         :pending="pending"
         :more="Boolean(nextCursor)"
