@@ -145,6 +145,8 @@ Recommended tabs:
 
 Role-changing actions belong inside the drawer.
 
+Use the default layout for application pages. Keep one walking-area search field above the content and primary navigation in the footer. Place role-specific administration links on Profile.
+
 ## Profile and authentication
 
 Use a normal link to `/profile`. Show the shared sign-in, registration, and password reset form to guests and profile settings to signed-in users. Hide authenticated-only destinations and actions until a session is confirmed. Keep public browsing and sign-in accessible.
