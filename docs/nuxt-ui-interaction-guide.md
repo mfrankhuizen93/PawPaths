@@ -109,14 +109,14 @@ Recommended structure:
 </template>
 ```
 
-The location drawer is the primary location detail view. Create, edit, review,
-and view modes share the same location form and the same core tabs: Details,
-Map, Photos, and Links.
+The location drawer is the primary location detail view. Opening a search result
+uses its shareable `/location/[slug]` path. Opening or refreshing that path
+shows the same drawer. Existing `/?location=[slug]` links remain supported.
 
-View mode renders the shared form readonly and adds Reviews. Edit and community
-review modes make the form editable and add Features. Create mode keeps exactly
-the four core tabs; required type fields may live in Details instead of adding
-a second row or a fifth tab.
+Public viewing uses the shared form's read-only Overview, Map, Routes, and
+Reviews tabs. Keep navigation and the tab row visible while the panel scrolls.
+Create uses Details, Map, Photos, and Links. Edit and community review add
+Features. Keep required type fields in Details when creating a location.
 
 Use one tab row per drawer. Never nest another `UTabs` inside a drawer tab.
 Put the most useful dog-owner information first.
@@ -233,8 +233,7 @@ All input text must be at least 16px (`text-base`) to prevent iPhone Safari from
 zooming focused controls.
 
 Use the same tabbed `AppLocationForm` for adding, suggesting edits, reviewing
-submissions, and viewing a location readonly. Its core tabs are Details, Map,
-Photos, and Links. View adds Reviews; edit and review add Features.
+submissions, and viewing a location readonly. Use the mode-specific tabs described above.
 Do not expose implementation details such as Markdown formatting in user-facing
 helper text. PawPaths location forms do not include a Province field.
 
