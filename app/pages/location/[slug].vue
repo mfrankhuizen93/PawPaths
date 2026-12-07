@@ -1,9 +1,9 @@
-<script lang="ts" setup>
-const route = useRoute();
-const slug = String(route.params.slug ?? "");
+<script setup lang="ts">
+import LocationExplorer from "~/components/location/LocationExplorer.vue";
 
-await navigateTo({
-  path: "/",
-  query: slug ? { location: slug } : undefined,
-});
+definePageMeta({ layout: "explore" });
 </script>
+
+<template>
+  <LocationExplorer />
+</template>
