@@ -2,7 +2,8 @@
 import { getAdministrationLinks } from "~/navigation/items";
 import AppAuthForm from "~/components/auth/AppAuthForm.vue";
 import AppProfileForm from "~/components/auth/AppProfileForm.vue";
-import AppPageHeader from "~/components/common/AppPageHeader.vue";
+
+definePageMeta({ title: "Profile" });
 
 const { isSignedIn, isMaintainer, isAdmin, user, logout } = useAuth();
 const { count, refresh } = usePendingContributions();
@@ -19,13 +20,14 @@ watch(
 </script>
 
 <template>
-  <div class="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 py-6 sm:px-6">
-    <AppPageHeader
-      eyebrow="Account"
-      :title="isSignedIn ? 'Profile' : 'Sign in to PawPaths'"
-      :description="user?.email"
-    />
+  <div
+    class="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 pt-2 pb-6 sm:px-6"
+  >
     <template v-if="isSignedIn">
+      <div>
+        <h2 class="text-highlighted text-lg font-semibold">Account</h2>
+        <p class="text-muted text-sm">{{ user?.email }}</p>
+      </div>
       <nav
         v-if="administration.length"
         aria-label="Administration"
@@ -55,6 +57,11 @@ watch(
         @click="logout()"
       />
     </template>
-    <AppAuthForm v-else />
+    <section v-else aria-labelledby="profile-sign-in" class="grid gap-3">
+      <h2 id="profile-sign-in" class="text-highlighted text-lg font-semibold">
+        Sign in to PawPaths
+      </h2>
+      <AppAuthForm />
+    </section>
   </div>
 </template>

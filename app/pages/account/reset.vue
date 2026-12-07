@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import AppPageHeader from "~/components/common/AppPageHeader.vue";
+definePageMeta({ title: "Reset password" });
 
 const route = useRoute();
 const { resetPassword } = useAuth();
@@ -48,9 +48,9 @@ async function submitReset() {
 </script>
 
 <template>
-  <div class="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 py-10 sm:px-6">
-    <AppPageHeader eyebrow="Account" title="Reset password" />
-
+  <div
+    class="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 pt-2 pb-10 sm:px-6"
+  >
     <form
       class="flex flex-col gap-4 rounded-md border border-slate-200 bg-white p-5 shadow-sm"
       @submit.prevent="submitReset"

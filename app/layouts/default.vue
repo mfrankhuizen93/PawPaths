@@ -1,6 +1,13 @@
 <script lang="ts" setup>
+import AppPageHeader from "~/components/common/AppPageHeader.vue";
+
 const { isSignedIn } = useAuth();
 const route = useRoute();
+const pageTitle = computed(() => {
+  // Legacy home links with a selected location render the Search explorer.
+  if (route.path === "/" && route.query.location) return "Search";
+  return typeof route.meta.title === "string" ? route.meta.title : undefined;
+});
 const lastSearch = useState("last-search-path", () => "/search");
 watch(
   () => route.fullPath,
@@ -30,8 +37,11 @@ const destinations = computed(() => [
   >
     <div class="flex h-dvh flex-col">
       <AppLocationSearchBar />
-      <UMain class="min-h-0 flex-1 overflow-y-auto">
-        <slot />
+      <UMain class="flex min-h-0 flex-1 flex-col">
+        <AppPageHeader v-if="pageTitle" :title="pageTitle" />
+        <div class="min-h-0 flex-1 overflow-y-auto">
+          <slot />
+        </div>
       </UMain>
       <nav
         aria-label="Primary"

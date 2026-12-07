@@ -15,6 +15,12 @@ The main focus should be on:
 - Reusing existing Nuxt UI components
 - Reusing existing PawPaths components whenever possible
 
+## Page Titles
+
+Set each page's title in `definePageMeta`. The default layout renders it once
+below the global search bar. Keep page-specific controls, descriptions, and
+section headings in the page content, below that shared title row.
+
 ## Core Interaction Model
 
 PawPaths is a drawer-first app. Pages show overview content first. Detail

@@ -3,6 +3,7 @@ import { searchQueryKeys } from "#shared/utils/location-search";
 import LocationDiscover from "~/components/location/LocationDiscover.vue";
 
 definePageMeta({
+  title: "Discover",
   middleware: (to) => {
     if (to.query.profile === "true" || to.query.verified === "true") {
       const query = { ...to.query };
