@@ -42,7 +42,7 @@ function search() {
       v-if="status === 'pending' || status === 'idle'"
       role="status"
       aria-label="Loading walking areas"
-      class="grid gap-5 sm:grid-cols-2"
+      class="navigation-skeleton grid gap-5 sm:grid-cols-2"
     >
       <USkeleton v-for="n in 4" :key="n" class="h-72 rounded-xl" />
     </div>
