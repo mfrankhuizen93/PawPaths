@@ -6,11 +6,12 @@ import { parse, compileScript } from "@vue/compiler-sfc";
 import { transformSync } from "esbuild";
 import { createSSRApp, computed, defineComponent, h } from "vue";
 import { renderToString } from "vue/server-renderer";
+import coordinates from "../shared/utils/location-coordinates.ts";
 import markdownText from "../shared/utils/markdown-text.ts";
 
 const require = createRequire(import.meta.url);
 async function loadComponent(name, dependencies = {}) {
-  const source = await fs.readFile(`app/components/common/${name}.vue`, "utf8");
+  const source = await fs.readFile(`app/components/${name}.vue`, "utf8");
   const { descriptor } = parse(source);
   const compiled = compileScript(descriptor, {
     id: name,
@@ -29,8 +30,8 @@ async function loadComponent(name, dependencies = {}) {
   );
   return module.exports.default;
 }
-const inline = await loadComponent("AppMarkdownInline");
-const component = await loadComponent("AppMarkdownText", {
+const inline = await loadComponent("common/AppMarkdownInline");
+const component = await loadComponent("common/AppMarkdownText", {
   "#shared/utils/markdown-text": markdownText,
   "~/components/common/AppMarkdownInline.vue": inline,
 });
@@ -104,4 +105,61 @@ test("the shared location form selects the renderer only in readonly mode", asyn
     descriptor.template.content,
     /v-model="form.description"[\s\S]*?content-type="markdown"/,
   );
+});
+
+test("the public area overview renders safe Markdown, and only Kaart mounts the map", async () => {
+  let active = "overview";
+  const area = await loadComponent("location/LocationAreaTabs", {
+    "#shared/utils/location-coordinates": coordinates,
+    "~/components/common/AppTabs.vue": defineComponent({
+      props: ["items", "scrollPanel"],
+      setup(props, { slots }) {
+        assert.deepEqual(
+          props.items.map((item) => item.label),
+          ["Overview", "Map", "Routes", "Reviews"],
+        );
+        return () => h("section", slots[active]?.());
+      },
+    }),
+    "~/components/common/AppEmptyState.vue": defineComponent({
+      props: ["title"],
+      setup: (props) => () => h("p", props.title),
+    }),
+    "~/components/common/AppMarkdownText.vue": component,
+    "~/components/AppPhotoLanes.vue": {},
+  });
+  const location = {
+    name: "Dunes",
+    description: "**River walk**",
+    photos: [],
+    routes: [],
+  };
+  const renderPanel = (markers = []) => {
+    const app = createSSRApp(area, { location, markers });
+    for (const name of [
+      "AppLocationPointList",
+      "AppLocationPointPicker",
+      "UButton",
+      "NuxtLink",
+    ]) {
+      app.component(name, defineComponent({ render: () => h("aside", name) }));
+    }
+    return renderToString(app);
+  };
+  const overview = await renderPanel();
+  assert.match(overview, /<strong[^>]*>River walk<\/strong>/);
+  assert.match(overview, /Unrated/);
+  assert.doesNotMatch(overview, /LocationPointPicker|No coordinates/);
+  active = "map";
+  assert.match(await renderPanel(), /No coordinates recorded/);
+  const marker = {
+    id: "entrance",
+    kind: "entrance",
+    label: "Gate",
+    latitude: 52,
+    longitude: 4,
+  };
+  assert.match(await renderPanel([marker]), /AppLocationPointPicker/);
+  active = "routes";
+  assert.match(await renderPanel(), /No routes recorded/);
 });
