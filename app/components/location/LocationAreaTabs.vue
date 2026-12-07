@@ -37,7 +37,7 @@ function isWebLink(value: string) {
 <template>
   <AppTabs :items="tabs" scroll-panel>
     <template #overview>
-      <div class="grid gap-4 py-3">
+      <div class="grid grid-cols-1 gap-4 py-3">
         <img
           v-if="location.photos?.[0]?.url"
           :src="location.photos[0].url"
@@ -58,6 +58,7 @@ function isWebLink(value: string) {
         <AppMarkdownText
           v-if="location.description?.trim()"
           :content="location.description"
+          class="wrap-anywhere"
         />
         <AppEmptyState v-else title="No description recorded" />
         <div v-if="location.photos?.length > 1" class="h-56">
