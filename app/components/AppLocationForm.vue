@@ -33,6 +33,7 @@ const props = withDefaults(
     showReviews?: boolean;
     formId?: string;
     contained?: boolean;
+    scrollPanel?: boolean;
     mapEditingLocked?: boolean;
   }>(),
   {
@@ -1087,7 +1088,7 @@ onBeforeUnmount(() => {
     ]"
     @submit="submitForm"
   >
-    <AppTabs :items="formTabs">
+    <AppTabs :items="formTabs" :scroll-panel="scrollPanel">
       <template #details>
         <div class="grid gap-4 pt-4">
           <UFormField label="Name" name="name" required>
