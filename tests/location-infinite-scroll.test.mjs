@@ -6,7 +6,7 @@ import { transformSync } from "esbuild";
 import * as vue from "vue";
 
 async function pagination(fetchPage) {
-  const source = await fs.readFile("app/pages/index.vue", "utf8");
+  const source = await fs.readFile("app/components/location/LocationExplorer.vue", "utf8");
   const { descriptor } = parse(source);
   const script = compileScript(descriptor, { id: "pagination" });
   const node = script.scriptSetupAst.find(
