@@ -3,6 +3,7 @@ import type { TabsItem } from "@nuxt/ui/components/Tabs.vue";
 
 defineProps<{
   items: TabsItem[];
+  scrollPanel?: boolean;
 }>();
 </script>
 
@@ -14,7 +15,10 @@ defineProps<{
     variant="link"
     :ui="{
       list: 'bg-default sticky top-0 z-20 flex w-full min-w-0 shrink-0 flex-nowrap overflow-x-auto overflow-y-hidden overscroll-x-contain',
-      content: 'min-h-0 w-full flex-1',
+      content: [
+        'min-h-0 w-full flex-1',
+        scrollPanel && 'overflow-y-auto overscroll-y-contain',
+      ],
       trigger: 'shrink-0',
       label: 'whitespace-nowrap',
     }"
