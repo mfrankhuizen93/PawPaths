@@ -1,9 +1,22 @@
 <script setup lang="ts">
-import LocationExplorer from "~/components/location/LocationExplorer.vue";
+import { searchQueryKeys } from "#shared/utils/location-search";
+import LocationDiscover from "~/components/location/LocationDiscover.vue";
 
-definePageMeta({ layout: "explore" });
+definePageMeta({
+  layout: "explore",
+  middleware: (to) => {
+    if (!to.query.location && searchQueryKeys.some((key) => key in to.query)) {
+      return navigateTo(
+        { path: "/search", query: to.query, hash: to.hash },
+        { replace: true },
+      );
+    }
+  },
+});
+const route = useRoute();
 </script>
 
 <template>
-  <LocationExplorer />
+  <LazyLocationExplorer v-if="route.query.location" />
+  <LocationDiscover v-else />
 </template>
