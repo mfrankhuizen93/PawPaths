@@ -330,7 +330,7 @@ function closeLocationDrawer() {
   }
   const query = { ...route.query };
   delete query.location;
-  void router.replace({ path: "/", query });
+  void router.replace({ path: "/search", query });
 }
 
 function beginEditing() {
