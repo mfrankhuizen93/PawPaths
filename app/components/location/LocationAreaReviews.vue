@@ -75,14 +75,6 @@ function getReviewDate(review: LocationReview) {
       </div>
     </form>
 
-    <UAlert
-      v-else
-      color="warning"
-      icon="i-lucide-lock"
-      title="Sign in to add a review."
-      variant="soft"
-    />
-
     <AppEmptyState v-if="!reviews?.length" title="No reviews yet" />
     <div class="flex flex-col gap-3">
       <article

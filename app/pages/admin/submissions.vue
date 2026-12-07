@@ -18,7 +18,6 @@ type ContributionsResponse = {
 };
 
 const { isAdmin, isMaintainer, isSignedIn } = useAuth();
-const authDrawer = useAuthDrawer();
 const { count: pendingContributionCount } = usePendingContributions();
 
 const contributions = ref<LocationContribution[]>([]);
@@ -231,11 +230,7 @@ watch(
       variant="soft"
     >
       <template #actions>
-        <UButton
-          icon="i-lucide-log-in"
-          label="Sign in"
-          @click="authDrawer.show('profile')"
-        />
+        <UButton icon="i-lucide-log-in" label="Sign in" to="/profile" />
       </template>
     </UAlert>
 

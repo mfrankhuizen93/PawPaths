@@ -3,10 +3,7 @@ export default defineNuxtRouteMiddleware(() => {
 
   if (isAdmin.value) return;
 
-  return navigateTo(
-    isMaintainer.value ? "/admin/submissions" : "/?profile=true",
-    {
-      replace: true,
-    },
-  );
+  return navigateTo(isMaintainer.value ? "/admin/submissions" : "/profile", {
+    replace: true,
+  });
 });

@@ -14,7 +14,6 @@ type UsersResponse = {
 };
 
 const { user, isAdmin, isSignedIn } = useAuth();
-const authDrawer = useAuthDrawer();
 const usersError = ref("");
 const users = ref<AuthUser[]>([]);
 const isLoadingUsers = ref(false);
@@ -139,11 +138,7 @@ watch(
       variant="soft"
     >
       <template #actions>
-        <UButton
-          icon="i-lucide-log-in"
-          label="Sign in"
-          @click="authDrawer.show('profile')"
-        />
+        <UButton icon="i-lucide-log-in" label="Sign in" to="/profile" />
       </template>
     </UAlert>
 

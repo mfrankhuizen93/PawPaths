@@ -2,7 +2,7 @@
 import AppPageHeader from "~/components/common/AppPageHeader.vue";
 import AppEmptyState from "~/components/common/AppEmptyState.vue";
 
-definePageMeta({ layout: "explore" });
+definePageMeta({ layout: "explore", middleware: "signed-in" });
 </script>
 
 <template>

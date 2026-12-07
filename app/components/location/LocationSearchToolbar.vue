@@ -6,6 +6,7 @@ const filters = defineModel<LocationFilters>({ required: true });
 const mode = defineModel<"map" | "list">("mode", { required: true });
 defineProps<{ resultCount: number; total: number; truncated?: boolean }>();
 defineEmits<{ add: [] }>();
+const { isSignedIn } = useAuth();
 const filterOpen = ref(false);
 const searchText = ref(filters.value.q ?? "");
 watch(searchText, (q) => {
@@ -78,6 +79,7 @@ const filterCount = computed(
             />
           </UChip>
           <UButton
+            v-if="isSignedIn"
             aria-label="Add location"
             label="Add location"
             :ui="{ label: 'hidden sm:inline' }"

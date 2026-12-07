@@ -40,7 +40,7 @@ export default defineNuxtConfig({
     },
   },
   routeRules: {
-    "/account": { redirect: "/?profile=true" },
+    "/account": { redirect: "/profile" },
   },
   fonts: {
     families: [

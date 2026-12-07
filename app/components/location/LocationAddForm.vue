@@ -3,7 +3,6 @@ import type { EditableLocationFields } from "#shared/types/locations";
 import { locationDescriptionTemplate } from "#shared/utils/location-description";
 
 const { isAdmin, isSignedIn } = useAuth();
-const authDrawer = useAuthDrawer();
 const props = withDefaults(
   defineProps<{
     contained?: boolean;
@@ -96,26 +95,8 @@ watch(
 </script>
 
 <template>
-  <UAlert
-    v-if="!isSignedIn"
-    color="warning"
-    icon="i-lucide-lock"
-    title="Sign in to submit a location."
-    variant="soft"
-  >
-    <template #description>
-      <UButton
-        class="mt-3"
-        icon="i-lucide-circle-user-round"
-        label="Sign in"
-        variant="subtle"
-        @click="authDrawer.show('add')"
-      />
-    </template>
-  </UAlert>
-
   <AppLocationForm
-    v-else
+    v-if="isSignedIn"
     v-model="form"
     :can-generate-description="isAdmin"
     :contained="props.contained"

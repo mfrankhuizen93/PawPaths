@@ -2,6 +2,8 @@
 import AppPageHeader from "~/components/common/AppPageHeader.vue";
 import AppPageToolbar from "~/components/common/AppPageToolbar.vue";
 import LocationAddForm from "~/components/location/LocationAddForm.vue";
+
+definePageMeta({ middleware: "signed-in" });
 </script>
 
 <template>
