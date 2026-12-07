@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import type {
   EditableLocationFields,
+  LocationListItem,
   LocationCoordinateKind,
   LocationCoordinatePoint,
   LocationPhoto,
@@ -16,10 +17,13 @@ import AppEmptyState from "~/components/common/AppEmptyState.vue";
 import LocationNavigation from "~/components/location/LocationNavigation.vue";
 import AppTabs from "~/components/common/AppTabs.vue";
 import AppMarkdownText from "~/components/common/AppMarkdownText.vue";
+import LocationAreaTabs from "~/components/location/LocationAreaTabs.vue";
 import AppPhotoLanes from "~/components/AppPhotoLanes.vue";
 
 const props = withDefaults(
   defineProps<{
+    publicLocation?: LocationListItem;
+    dutchLabels?: boolean;
     error?: string;
     canGenerateDescription?: boolean;
     message?: string;
@@ -1077,7 +1081,17 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <LocationAreaTabs
+    v-if="readonly && publicLocation"
+    :location="publicLocation"
+    :dutch-labels="dutchLabels"
+    :markers="mapMarkers"
+  >
+    <template #badges><slot name="area-badges" /></template>
+    <template #reviews><slot name="reviews" /></template>
+  </LocationAreaTabs>
   <UForm
+    v-else
     ref="locationForm"
     :id="formId"
     :schema="locationSchema"
