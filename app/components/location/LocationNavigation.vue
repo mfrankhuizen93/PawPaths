@@ -9,10 +9,11 @@ import AppEmptyState from "~/components/common/AppEmptyState.vue";
 
 const props = withDefaults(
   defineProps<{
+    label?: string;
     points?: LocationCoordinatePoint[];
     generalLocation?: { latitude?: number | null; longitude?: number | null };
   }>(),
-  { points: () => [] },
+  { points: () => [], label: "Navigate" },
 );
 const { user } = useAuth();
 const open = ref(false);
@@ -60,7 +61,7 @@ onMounted(() => {
     type="button"
     color="primary"
     icon="i-lucide-navigation"
-    label="Navigate"
+    :label="label"
     variant="soft"
     :to="directUrl"
     :target="directUrl ? '_blank' : undefined"

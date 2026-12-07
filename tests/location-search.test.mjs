@@ -333,7 +333,7 @@ test("API intersects distance and viewport, excludes unrated results, and keeps 
 test("list requests ignore remembered map bounds and keep pagination stable across viewport/mode changes", async () => {
   const { parse, compileScript } = await import("@vue/compiler-sfc");
   const { computed, ref } = await import("vue");
-  const source = await fs.readFile("app/pages/index.vue", "utf8");
+  const source = await fs.readFile("app/components/location/LocationExplorer.vue", "utf8");
   const { descriptor } = parse(source);
   const script = compileScript(descriptor, { id: "search-list-query" });
   const declaration = script.scriptSetupAst
