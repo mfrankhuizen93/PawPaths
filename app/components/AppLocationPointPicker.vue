@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import {
   isValidLocationCoordinates,
+  parseLocationCoordinates,
   roundLocationCoordinates,
 } from "#shared/utils/location-coordinates";
 import type { GeoJSONSource, Map, MapMouseEvent } from "maplibre-gl";
@@ -45,6 +46,20 @@ const config = useRuntimeConfig();
 const mapContainer = ref<HTMLElement | null>(null);
 const map = shallowRef<Map | null>(null);
 const isReady = ref(false);
+const mapUnavailable = ref(false);
+const showManualCoordinates = ref(false);
+const manualCoordinates = ref("");
+const manualCoordinatesError = ref(false);
+const manualCoordinatesHintId = useId();
+
+watch(
+  () => [props.placing, props.activeMarkerId],
+  () => {
+    showManualCoordinates.value = false;
+    manualCoordinates.value = "";
+    manualCoordinatesError.value = false;
+  },
+);
 const contextMarker = ref<{
   id: string;
   kind: LocationCoordinateKind;
@@ -263,7 +278,7 @@ function fitMarkersToView() {
 }
 
 function setCoordinates(coordinates: [number, number]) {
-  if (props.readonly || !props.placing || !isReady.value) return;
+  if (props.readonly || !props.placing) return;
   const value = roundLocationCoordinates({
     latitude: coordinates[1],
     longitude: coordinates[0],
@@ -274,12 +289,22 @@ function setCoordinates(coordinates: [number, number]) {
 function searchAddress(result: GeocodeResult) {
   const coordinates: [number, number] = [result.longitude, result.latitude];
   setCoordinates(coordinates);
-  if (!isValidLocationCoordinates(result)) return;
+  if (!isReady.value || !isValidLocationCoordinates(result)) return;
   map.value?.easeTo({
     center: coordinates,
     zoom: Math.max(map.value.getZoom(), 14),
     duration: 450,
   });
+}
+
+function stageManualCoordinates() {
+  if (!props.placing || props.readonly) return;
+  const coordinates = parseLocationCoordinates(manualCoordinates.value);
+  manualCoordinatesError.value = !coordinates;
+  if (!coordinates) return;
+  setCoordinates([coordinates.longitude, coordinates.latitude]);
+  showManualCoordinates.value = false;
+  manualCoordinates.value = "";
 }
 
 function addSelectionLayer() {
@@ -525,26 +550,38 @@ function deleteMarker(marker: {
 onMounted(async () => {
   if (!mapContainer.value) return;
 
-  const maplibregl = await import("maplibre-gl");
-  const initialCenter =
-    selectedCoordinates.value ?? ([5.2913, 52.1326] as [number, number]);
+  try {
+    const maplibregl = await import("maplibre-gl");
+    if (!mapContainer.value) return;
+    const initialCenter =
+      selectedCoordinates.value ?? ([5.2913, 52.1326] as [number, number]);
 
-  map.value = new maplibregl.Map({
-    container: mapContainer.value,
-    style: mapStyle,
-    center: initialCenter,
-    zoom: selectedCoordinates.value ? 14 : 6,
-    attributionControl: false,
-  });
+    map.value = new maplibregl.Map({
+      container: mapContainer.value,
+      style: mapStyle,
+      center: initialCenter,
+      zoom: selectedCoordinates.value ? 14 : 6,
+      attributionControl: false,
+    });
 
-  map.value.addControl(new maplibregl.NavigationControl(), "top-right");
-  map.value.addControl(new maplibregl.AttributionControl({ compact: true }));
+    map.value.addControl(new maplibregl.NavigationControl(), "top-right");
+    map.value.addControl(new maplibregl.AttributionControl({ compact: true }));
 
-  map.value.on("load", () => {
-    addSelectionLayer();
-    isReady.value = true;
-    fitMarkersToView();
-  });
+    map.value.on("error", () => {
+      if (!isReady.value) mapUnavailable.value = true;
+    });
+    map.value.on("load", () => {
+      addSelectionLayer();
+      isReady.value = true;
+      mapUnavailable.value = false;
+      fitMarkersToView();
+    });
+  } catch {
+    map.value?.remove();
+    map.value = null;
+    mapUnavailable.value = true;
+    return;
+  }
 
   map.value.on("click", (event: MapMouseEvent) => {
     if (suppressNextMapClick) {
@@ -630,14 +667,69 @@ onBeforeUnmount(() => map.value?.remove());
       >
         <div
           v-if="!readonly"
-          class="border-default/60 bg-default/92 rounded-xl border shadow-lg backdrop-blur-xl"
+          class="border-default/60 bg-default/92 relative z-10 rounded-xl border shadow-lg backdrop-blur-xl"
         >
           <AppAddressSearch
-            v-if="isReady"
             placeholder="Search address or place"
             size="sm"
             @selected="searchAddress"
           />
+        </div>
+        <p
+          v-if="mapUnavailable && !readonly"
+          class="bg-default rounded-md px-2 py-1 text-sm"
+          role="status"
+        >
+          Map unavailable. You can still search or enter coordinates.
+        </p>
+        <div v-if="placing && !readonly" class="bg-default rounded-md">
+          <UButton
+            label="Enter coordinates"
+            icon="i-lucide-crosshair"
+            color="neutral"
+            variant="ghost"
+            type="button"
+            :aria-expanded="showManualCoordinates"
+            @click="showManualCoordinates = !showManualCoordinates"
+          />
+          <div
+            v-if="showManualCoordinates"
+            class="flex flex-col gap-1 px-2 pb-2"
+          >
+            <label :for="manualCoordinatesHintId + '-input'" class="text-sm"
+              >Latitude, longitude</label
+            >
+            <div class="flex gap-2">
+              <UInput
+                :id="manualCoordinatesHintId + '-input'"
+                v-model="manualCoordinates"
+                class="min-w-0 flex-1"
+                :ui="{ base: 'text-base' }"
+                placeholder="52.123456, 4.123456"
+                :aria-describedby="manualCoordinatesHintId"
+                :aria-invalid="manualCoordinatesError || undefined"
+                @update:model-value="manualCoordinatesError = false"
+                @keydown.enter.prevent.stop="stageManualCoordinates"
+              />
+              <UButton
+                label="Use coordinates"
+                size="sm"
+                type="button"
+                @click="stageManualCoordinates"
+              />
+            </div>
+            <p
+              v-if="manualCoordinatesError"
+              :id="manualCoordinatesHintId"
+              class="text-error text-sm"
+              role="alert"
+            >
+              Enter latitude from -90 to 90 and longitude from -180 to 180.
+            </p>
+            <p v-else :id="manualCoordinatesHintId" class="sr-only">
+              Enter two decimal numbers separated by a comma.
+            </p>
+          </div>
         </div>
         <slot name="actions" />
       </div>
