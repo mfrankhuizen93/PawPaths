@@ -1,3 +1,21 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
 @import "./theme.css";
+
+/* Reserve space immediately, but only paint placeholders for a perceptible wait. */
+.navigation-skeleton {
+  animation: wait-for-navigation-data 150ms;
+}
+
+@keyframes wait-for-navigation-data {
+  from,
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navigation-skeleton .animate-pulse {
+    animation: none;
+  }
+}

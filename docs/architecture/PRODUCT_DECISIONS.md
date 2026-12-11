@@ -50,6 +50,8 @@ The four primary destinations, shown here with their English (US) UI labels, are
 3. **My places** — saved and visited locations.
 4. **Profile** — account, contributions, and moderation status.
 
+Only show destinations and actions that require authentication after a session is confirmed. This includes My places, favorites, creating locations, suggesting edits, and writing reviews. Keep public content visible. The account link leads to `/profile`, where guests can sign in and members can manage their profile.
+
 Adding a location is contextual, primarily from search or profile. It is not a fifth bottom-navigation destination. The existing application currently uses the root map as the main experience and routes `/location/[slug]` back to it; the redesign should move toward distinct information architecture incrementally rather than silently replacing the current route contract.
 
 ### Homepage: Discover
@@ -96,7 +98,7 @@ An area may have multiple entrances and parking locations. Navigate presents a c
 
 Only a map position is required to begin. A recognizable name is required to submit. Additional attributes and points are optional. There is no persistent draft saving; leaving with unsaved changes warns the user.
 
-**Current implementation:** signed-out Add first opens shared authentication and continues into the add drawer. The current form and server also require a city. The target journey's later sign-in and smaller required field set are not implemented; issue [#20](https://github.com/mfrankhuizen93/PawPaths/issues/20) must reconcile authentication timing with the UI guide while preserving continuation and entered values.
+**Current implementation:** Add is visible to signed-in users and opens the add drawer. The current form and server also require a city. The target journey's later sign-in and smaller required field set are not implemented; issue [#20](https://github.com/mfrankhuizen93/PawPaths/issues/20) must reconcile authentication timing with the UI guide while preserving continuation and entered values.
 
 ### Correct existing information
 
@@ -233,9 +235,9 @@ These paths support the observations above and give implementation issues a star
 
 | Concern                       | Current source                                                                                                                                                                                                    | Gap or limitation                                                                                                                |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Navigation and location links | [`app/navigation/items.ts`](../../app/navigation/items.ts), [`app/pages/location/[slug].vue`](../../app/pages/location/%5Bslug%5D.vue)                                                                            | Explore plus role-specific admin entries; detail links redirect to root selection. Four public destinations are not implemented. |
+| Navigation and location links | [`app/navigation/items.ts`](../../app/navigation/items.ts), [`app/pages/location/[slug].vue`](../../app/pages/location/%5Bslug%5D.vue)                                                                            | Shared walking-area search and footer navigation. Profile exposes administration links by role. Location links open detail drawers. |
 | Detail, reviews, navigation   | [`app/pages/index.vue`](../../app/pages/index.vue)                                                                                                                                                                | Root orchestrates detail/reviews; external navigation uses area latitude/longitude rather than a chosen destination.             |
-| Add and authentication        | [`LocationAddForm.vue`](../../app/components/location/LocationAddForm.vue), [`AppAuthDrawer.vue`](../../app/components/auth/AppAuthDrawer.vue), [`AppLocationForm.vue`](../../app/components/AppLocationForm.vue) | Shared tabbed form after sign-in; profile is currently shown in the auth drawer.                                                 |
+| Add and authentication        | [`LocationAddForm.vue`](../../app/components/location/LocationAddForm.vue), [`profile.vue`](../../app/pages/profile.vue), [`AppLocationForm.vue`](../../app/components/AppLocationForm.vue) | Shared tabbed form after sign-in; profile and sign-in share the account page.                                                 |
 | Area, points, attributes      | [`shared/types/locations.ts`](../../shared/types/locations.ts)                                                                                                                                                    | Required point IDs need migration; structured attributes and external routes exist. Saved/visited remain undefined.              |
 | Coordinate placement          | [`AppLocationPointPicker.vue`](../../app/components/AppLocationPointPicker.vue), [`editable-location-fields.ts`](../../shared/utils/editable-location-fields.ts)                                                  | Shared selection state and six-decimal placement; persistence invariant still needs regression coverage.                         |
 | Geodata                       | [`reverse.get.ts`](../../server/api/geo/reverse.get.ts), [`search.get.ts`](../../server/api/geo/search.get.ts)                                                                                                    | Existing lookup endpoints do not settle the target provider contract.                                                            |

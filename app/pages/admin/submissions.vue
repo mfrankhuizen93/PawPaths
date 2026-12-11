@@ -3,13 +3,12 @@ import type {
   EditableLocationFields,
   LocationContribution,
 } from "#shared/types/locations";
-import AppPageHeader from "~/components/common/AppPageHeader.vue";
-import AppPageToolbar from "~/components/common/AppPageToolbar.vue";
 import CommunitySubmissionDrawer from "~/components/community/CommunitySubmissionDrawer.vue";
 import CommunitySubmissionList from "~/components/community/CommunitySubmissionList.vue";
 import { normalizeEditableLocationFields } from "#shared/utils/editable-location-fields";
 
 definePageMeta({
+  title: "Community submissions",
   middleware: "maintainer",
 });
 
@@ -18,7 +17,6 @@ type ContributionsResponse = {
 };
 
 const { isAdmin, isMaintainer, isSignedIn } = useAuth();
-const authDrawer = useAuthDrawer();
 const { count: pendingContributionCount } = usePendingContributions();
 
 const contributions = ref<LocationContribution[]>([]);
@@ -199,9 +197,18 @@ watch(
 </script>
 
 <template>
-  <AppPageToolbar>
-    <template v-if="isMaintainer" #actions>
+  <div
+    class="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 pt-2 pb-8 sm:px-6"
+  >
+    <div class="flex items-center justify-between gap-4">
+      <p class="text-muted flex flex-wrap items-center gap-2 text-sm">
+        Review pending location additions and suggested edits.
+        <UBadge v-if="isMaintainer" color="primary" variant="soft">{{
+          contributions.length
+        }}</UBadge>
+      </p>
       <UButton
+        v-if="isMaintainer"
         :loading="isLoadingContributions"
         aria-label="Refresh submissions"
         class="border-default/60 bg-default/88 size-12 justify-center rounded-2xl border p-0 shadow-lg backdrop-blur-xl"
@@ -212,16 +219,7 @@ watch(
         variant="ghost"
         @click="loadContributions"
       />
-    </template>
-  </AppPageToolbar>
-
-  <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 py-8 sm:px-6">
-    <AppPageHeader
-      :badge="isMaintainer ? contributions.length : undefined"
-      description="Review pending location additions and suggested edits."
-      eyebrow="Administration"
-      title="Community submissions"
-    />
+    </div>
 
     <UAlert
       v-if="!isSignedIn"
@@ -231,11 +229,7 @@ watch(
       variant="soft"
     >
       <template #actions>
-        <UButton
-          icon="i-lucide-log-in"
-          label="Sign in"
-          @click="authDrawer.show('profile')"
-        />
+        <UButton icon="i-lucide-log-in" label="Sign in" to="/profile" />
       </template>
     </UAlert>
 

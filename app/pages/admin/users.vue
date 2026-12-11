@@ -1,11 +1,10 @@
 <script lang="ts" setup>
 import type { AuthUser, UserRole } from "#shared/types/auth";
-import AppPageHeader from "~/components/common/AppPageHeader.vue";
-import AppPageToolbar from "~/components/common/AppPageToolbar.vue";
 import UserRoleDrawer from "~/components/users/UserRoleDrawer.vue";
 import UserRolesTable from "~/components/users/UserRolesTable.vue";
 
 definePageMeta({
+  title: "Users",
   middleware: "admin",
 });
 
@@ -14,7 +13,6 @@ type UsersResponse = {
 };
 
 const { user, isAdmin, isSignedIn } = useAuth();
-const authDrawer = useAuthDrawer();
 const usersError = ref("");
 const users = ref<AuthUser[]>([]);
 const isLoadingUsers = ref(false);
@@ -107,9 +105,18 @@ watch(
 </script>
 
 <template>
-  <AppPageToolbar>
-    <template v-if="isAdmin" #actions>
+  <div
+    class="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 pt-2 pb-8 sm:px-6"
+  >
+    <div class="flex items-center justify-between gap-4">
+      <p class="text-muted flex flex-wrap items-center gap-2 text-sm">
+        Promote trusted reviewers or change account roles.
+        <UBadge v-if="isAdmin" color="primary" variant="soft">{{
+          users.length
+        }}</UBadge>
+      </p>
       <UButton
+        v-if="isAdmin"
         :loading="isLoadingUsers"
         aria-label="Refresh users"
         class="border-default/60 bg-default/88 size-12 justify-center rounded-2xl border p-0 shadow-lg backdrop-blur-xl"
@@ -120,16 +127,7 @@ watch(
         variant="ghost"
         @click="loadUsers"
       />
-    </template>
-  </AppPageToolbar>
-
-  <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 py-8 sm:px-6">
-    <AppPageHeader
-      :badge="isAdmin ? users.length : undefined"
-      description="Promote trusted reviewers or change account roles."
-      eyebrow="Administration"
-      title="Users"
-    />
+    </div>
 
     <UAlert
       v-if="!isSignedIn"
@@ -139,11 +137,7 @@ watch(
       variant="soft"
     >
       <template #actions>
-        <UButton
-          icon="i-lucide-log-in"
-          label="Sign in"
-          @click="authDrawer.show('profile')"
-        />
+        <UButton icon="i-lucide-log-in" label="Sign in" to="/profile" />
       </template>
     </UAlert>
 

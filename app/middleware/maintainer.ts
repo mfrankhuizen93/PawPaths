@@ -3,5 +3,5 @@ export default defineNuxtRouteMiddleware(() => {
 
   if (isMaintainer.value) return;
 
-  return navigateTo("/?profile=true", { replace: true });
+  return navigateTo("/profile", { replace: true });
 });

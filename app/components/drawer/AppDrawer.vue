@@ -89,7 +89,11 @@ const drawerUi = computed(() => ({
       <template #body>
         <slot v-if="!loading" />
         <slot v-else name="loading">
-          <div class="flex flex-col gap-4">
+          <div
+            role="status"
+            aria-label="Loading details"
+            class="navigation-skeleton flex flex-col gap-4"
+          >
             <USkeleton class="h-8 w-2/5" />
             <USkeleton class="h-4 w-3/5" />
             <USkeleton class="h-40 w-full" />

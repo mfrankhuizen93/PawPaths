@@ -123,7 +123,7 @@ export function useAuth() {
       password: payload.password,
       image: payload.image ?? undefined,
       navigationAppPreference: payload.navigationAppPreference ?? "device",
-      callbackURL: "/?verified=true&profile=true",
+      callbackURL: "/profile?verified=true",
     })) as BetterAuthResult<unknown>;
 
     assertAuthResult(result);
@@ -173,7 +173,7 @@ export function useAuth() {
     const result = (await getRequestAuthClient().signIn.email({
       email: payload.email,
       password: payload.password,
-      callbackURL: "/",
+      callbackURL: "/profile",
     })) as BetterAuthResult<unknown>;
 
     assertAuthResult(result);
@@ -193,7 +193,7 @@ export function useAuth() {
   async function sendVerificationEmail(email: string) {
     const result = (await getRequestAuthClient().sendVerificationEmail({
       email,
-      callbackURL: "/?verified=true&profile=true",
+      callbackURL: "/profile?verified=true",
     })) as BetterAuthResult<unknown>;
 
     return assertAuthResult(result);

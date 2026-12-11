@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import LocationExplorer from "~/components/location/LocationExplorer.vue";
 
-definePageMeta({ layout: "explore" });
+definePageMeta({ title: "Search" });
 </script>
 
 <template>

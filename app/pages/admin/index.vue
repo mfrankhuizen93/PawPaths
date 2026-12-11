@@ -3,12 +3,12 @@ const { isAdmin, isMaintainer, isSignedIn } = useAuth();
 
 await navigateTo(
   !isSignedIn.value
-    ? "/?profile=true"
+    ? "/profile"
     : isAdmin.value
       ? "/admin/users"
       : isMaintainer.value
         ? "/admin/submissions"
-        : "/?profile=true",
+        : "/profile",
   { replace: true },
 );
 </script>

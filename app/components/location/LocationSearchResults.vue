@@ -60,7 +60,7 @@ watch(
         <div
           v-for="n in pending ? 5 : 2"
           :key="n"
-          class="border-default flex items-center gap-3 rounded-lg border p-3"
+          class="navigation-skeleton border-default flex items-center gap-3 rounded-lg border p-3"
         >
           <USkeleton class="size-20 shrink-0" />
           <div class="min-w-0 flex-1 space-y-2">

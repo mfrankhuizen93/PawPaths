@@ -33,7 +33,6 @@ const dutchLabels = useState("walking-area-dutch-labels", () => {
 });
 const router = useRouter();
 const { isAdmin, isSignedIn, user } = useAuth();
-const authDrawer = useAuthDrawer();
 const addLocationDrawerOpen = useAddLocationDrawer();
 const toast = useToast();
 
@@ -230,13 +229,18 @@ const locationsQuery = computed<LocationFilters & { limit: number }>(
   },
 );
 
-const { data, error, pending, refresh } = await useFetch<LocationsResponse>(
-  "/api/locations",
-  {
-    query: locationsQuery,
-  },
-);
+const {
+  data,
+  error,
+  status: listStatus,
+  refresh,
+} = await useLazyFetch<LocationsResponse>("/api/locations", {
+  query: locationsQuery,
+});
 
+const pending = computed(
+  () => listStatus.value === "idle" || listStatus.value === "pending",
+);
 const locations = ref<LocationListItem[]>([]);
 const total = ref(0);
 const slug = computed(() => {
@@ -330,7 +334,7 @@ function closeLocationDrawer() {
   }
   const query = { ...route.query };
   delete query.location;
-  void router.replace({ path: "/", query });
+  void router.replace({ path: "/search", query });
 }
 
 function beginEditing() {
@@ -342,11 +346,7 @@ function beginEditing() {
 }
 
 function requestSuggestEdit() {
-  if (!isSignedIn.value) {
-    authDrawer.show("suggest-edit");
-    return;
-  }
-
+  if (!isSignedIn.value) return;
   beginEditing();
 }
 
@@ -370,19 +370,6 @@ watch(
   { immediate: true },
 );
 
-watch(
-  () => [isSignedIn.value, authDrawer.intent.value] as const,
-  ([signedIn, intent]) => {
-    if (!signedIn || intent !== "suggest-edit") return;
-
-    authDrawer.close();
-
-    if (selectedLocation.value) {
-      beginEditing();
-    }
-  },
-);
-
 function applyMapResults(response: LocationsResponse) {
   mapResults.value = response;
 }
@@ -390,8 +377,6 @@ function applyMapResults(response: LocationsResponse) {
 function openAddLocation() {
   if (isSignedIn.value) {
     addLocationDrawerOpen.value = true;
-  } else {
-    authDrawer.show("add");
   }
 }
 
@@ -607,6 +592,7 @@ watch(
     <div class="relative min-h-0 flex-1">
       <LocationSearchResults
         v-if="searchMode === 'list'"
+        v-show="!error"
         :locations="locations"
         :pending="pending"
         :more="Boolean(nextCursor)"
@@ -669,7 +655,7 @@ watch(
               </p>
             </div>
 
-            <UDropdownMenu :items="locationMenuItems">
+            <UDropdownMenu v-if="isSignedIn" :items="locationMenuItems">
               <UButton
                 aria-label="Location actions"
                 color="neutral"
@@ -689,6 +675,7 @@ watch(
             <UButton
               color="neutral"
               icon="i-lucide-pencil"
+              v-if="isSignedIn"
               label="Suggest edit"
               variant="soft"
               @click="requestSuggestEdit"
@@ -816,7 +803,7 @@ watch(
       </template>
     </UModal>
 
-    <LazyLocationAddDrawer />
+    <LazyLocationAddDrawer v-if="isSignedIn" />
   </div>
 </template>
 

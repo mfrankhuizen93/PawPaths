@@ -15,6 +15,12 @@ The main focus should be on:
 - Reusing existing Nuxt UI components
 - Reusing existing PawPaths components whenever possible
 
+## Page Titles
+
+Set each page's title in `definePageMeta`. The default layout renders it once
+below the global search bar. Keep page-specific controls, descriptions, and
+section headings in the page content, below that shared title row.
+
 ## Core Interaction Model
 
 PawPaths is a drawer-first app. Pages show overview content first. Detail
@@ -87,9 +93,7 @@ The Add location action belongs in the map header beside Filters. It opens a
 bottom drawer containing the shared tabbed location form. Do not include Add in
 the mobile footer navigation.
 
-If a signed-out user chooses Add, open the shared authentication drawer first.
-After successful authentication, close the authentication drawer and continue
-by opening the Add location drawer.
+Show Add only after the user signs in.
 
 Recommended structure:
 
@@ -147,18 +151,11 @@ Recommended tabs:
 
 Role-changing actions belong inside the drawer.
 
-## Authentication Drawer
+Use the default layout for application pages. Keep one walking-area search field above the content and primary navigation in the footer. Place role-specific administration links on Profile.
 
-Use one shared authentication form for sign in, account creation, and password
-reset requests. The same form may be rendered on the account page and inside a
-bottom `UDrawer`.
+## Profile and authentication
 
-When a signed-out user chooses Profile, open the authentication drawer instead
-of navigating away. After successful authentication, continue to the profile
-page. When authentication was opened by Add, continue to the Add location
-drawer instead.
-
-The authentication drawer must not include an explicit Close button.
+Use a normal link to `/profile`. Show the shared sign-in, registration, and password reset form to guests and profile settings to signed-in users. Hide authenticated-only destinations and actions until a session is confirmed. Keep public browsing and sign-in accessible.
 
 ## Tabs
 
@@ -438,7 +435,7 @@ When implementing PawPaths UI:
 20. Make drawer tabs horizontally scrollable with short labels.
 21. Reuse the same tabbed location form for add, edit, and review flows.
 22. Keep Add location beside Filters on the map, not in footer navigation.
-23. Open the shared auth drawer for signed-out Add and Profile actions.
+23. Hide Add from guests and link to the Profile page for sign-in.
 24. Preserve and continue the user's intended action after authentication.
 25. Use one horizontally scrollable tab row per drawer.
 26. Keep location actions in the drawer footer and save the complete form.

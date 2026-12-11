@@ -1,22 +1,12 @@
 <script setup lang="ts">
 import AppLocationFilters from "~/components/AppLocationFilters.vue";
 import type { LocationFilters } from "#shared/types/locations";
-import AppPageToolbar from "~/components/common/AppPageToolbar.vue";
 const filters = defineModel<LocationFilters>({ required: true });
 const mode = defineModel<"map" | "list">("mode", { required: true });
 defineProps<{ resultCount: number; total: number; truncated?: boolean }>();
 defineEmits<{ add: [] }>();
+const { isSignedIn } = useAuth();
 const filterOpen = ref(false);
-const searchText = ref(filters.value.q ?? "");
-watch(searchText, (q) => {
-  filters.value = { ...filters.value, q: q || undefined };
-});
-watch(
-  () => filters.value.q,
-  (q) => {
-    if ((q ?? "") !== searchText.value.trim()) searchText.value = q ?? "";
-  },
-);
 const filterCount = computed(
   () =>
     Object.entries(filters.value).filter(
@@ -30,18 +20,6 @@ const filterCount = computed(
 
 <template>
   <div class="border-default bg-default relative z-20 shrink-0 border-b pb-3">
-    <AppPageToolbar compact>
-      <template #primary>
-        <UInput
-          v-model="searchText"
-          aria-label="Search locations by name or area"
-          placeholder="Name or area"
-          icon="i-lucide-search"
-          class="w-full"
-          :ui="{ base: 'h-10 text-base' }"
-        />
-      </template>
-    </AppPageToolbar>
     <div class="mx-auto mt-3 flex max-w-5xl flex-col gap-2 px-4 sm:px-6">
       <div class="flex items-center justify-between gap-3">
         <div
@@ -78,6 +56,7 @@ const filterCount = computed(
             />
           </UChip>
           <UButton
+            v-if="isSignedIn"
             aria-label="Add location"
             label="Add location"
             :ui="{ label: 'hidden sm:inline' }"

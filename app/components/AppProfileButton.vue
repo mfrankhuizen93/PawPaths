@@ -9,7 +9,6 @@ const props = withDefaults(
 );
 
 const { isSignedIn, user } = useAuth();
-const authDrawer = useAuthDrawer();
 
 const initials = computed(() => {
   const label = user.value?.name?.trim() || user.value?.email?.trim() || "";
@@ -20,15 +19,11 @@ const initials = computed(() => {
     .map((part) => part[0]?.toUpperCase())
     .join("");
 });
-
-function openProfile() {
-  authDrawer.show("profile");
-}
 </script>
 
 <template>
   <UButton
-    aria-label="Open profile"
+    :aria-label="isSignedIn ? 'Open profile' : 'Sign in'"
     :class="[
       'justify-center border p-0',
       floating
@@ -38,7 +33,7 @@ function openProfile() {
     color="neutral"
     square
     variant="ghost"
-    @click="openProfile"
+    to="/profile"
   >
     <UAvatar
       :alt="user?.name || 'Profile'"
