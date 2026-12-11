@@ -1205,6 +1205,25 @@ onBeforeUnmount(() => {
 
       <template #map>
         <UFormField
+          v-if="
+            !readonly &&
+            !isReverseGeocoding &&
+            Number.isFinite(form.latitude) &&
+            Number.isFinite(form.longitude)
+          "
+          class="pt-4"
+          label="City"
+          name="city"
+          required
+        >
+          <UInput
+            v-model="form.city"
+            class="w-full"
+            :ui="{ base: 'text-base' }"
+          />
+        </UFormField>
+
+        <UFormField
           class="pt-4"
           label="Location points"
           name="latitude"
@@ -1308,7 +1327,8 @@ onBeforeUnmount(() => {
                         :longitude="placementDraft.longitude"
                       />
                       <p v-else class="text-muted text-sm">
-                        Select a position on the map or search for a place.
+                        Select a position on the map, search for a place, or
+                        enter coordinates.
                       </p>
                       <div class="flex flex-wrap gap-2">
                         <UButton

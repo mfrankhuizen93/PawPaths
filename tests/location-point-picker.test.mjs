@@ -10,7 +10,7 @@ import coordinates from "../shared/utils/location-coordinates.ts";
 const require = createRequire(import.meta.url);
 
 // Run the real SFC setup and map event callbacks with an isolated MapLibre double.
-async function picker() {
+async function picker({ mapFails = false } = {}) {
   const source = await fs.readFile(
     "app/components/AppLocationPointPicker.vue",
     "utf8",
@@ -52,12 +52,16 @@ async function picker() {
       mounted.push(callback);
     },
     onBeforeUnmount() {},
+    useId() {
+      return "test-id";
+    },
     useRuntimeConfig() {
       return { public: {} };
     },
     async __loadMap() {
       return {
         Map: function () {
+          if (mapFails) throw new Error("WebGL unavailable");
           return map;
         },
         NavigationControl: function () {},
@@ -94,24 +98,26 @@ async function picker() {
   };
 }
 
-test("map load gates placement; click and address selection emit exactly one rounded coordinate pair", async () => {
+test("map load gates clicks but does not gate address selection", async () => {
   const { state, events, emitted } = await picker();
   const click = {
     lngLat: { lat: 52.123456789, lng: 4.987654321 },
     point: { x: 1, y: 2 },
   };
   events.click(click);
-  state.searchAddress({ latitude: 52, longitude: 4 });
   assert.deepEqual(emitted, []);
+  state.searchAddress({ latitude: 52, longitude: 4 });
+  assert.deepEqual(emitted, [["picked", { latitude: 52, longitude: 4 }]]);
   events.load();
   events.click(click);
   state.searchAddress({ latitude: -12.987654321, longitude: 130.123456789 });
   assert.deepEqual(emitted, [
+    ["picked", { latitude: 52, longitude: 4 }],
     ["picked", { latitude: 52.123457, longitude: 4.987654 }],
     ["picked", { latitude: -12.987654, longitude: 130.123457 }],
   ]);
   state.searchAddress({ latitude: 91, longitude: 4 });
-  assert.equal(emitted.length, 2);
+  assert.equal(emitted.length, 3);
 });
 
 test("idle marker clicks select identity, while readonly and idle background clicks cannot move coordinates", async () => {
@@ -171,4 +177,26 @@ test("selected identities highlight and focus the same record without replacing 
     data.features.map((feature) => feature.properties.id),
     props.markers.map((marker) => marker.id),
   );
+});
+
+test("manual and address placement work after map construction fails, without emitting invalid coordinates", async () => {
+  const { state, props, emitted } = await picker({ mapFails: true });
+  assert.equal(state.mapUnavailable.value, true);
+  for (const input of ["", "52.4,", "91, 4", "52, 181", "0x0, 0"]) {
+    state.manualCoordinates.value = input;
+    state.stageManualCoordinates();
+    assert.equal(state.manualCoordinatesError.value, true);
+    assert.deepEqual(emitted, []);
+  }
+  state.manualCoordinates.value = " -0, +4.1234567 ";
+  state.stageManualCoordinates();
+  assert.equal(state.manualCoordinatesError.value, false);
+  state.searchAddress({ latitude: 52.22107, longitude: 5.20992 });
+  props.placing = false;
+  state.searchAddress({ latitude: 52, longitude: 4 });
+  state.stageManualCoordinates();
+  assert.deepEqual(emitted, [
+    ["picked", { latitude: 0, longitude: 4.123457 }],
+    ["picked", { latitude: 52.22107, longitude: 5.20992 }],
+  ]);
 });

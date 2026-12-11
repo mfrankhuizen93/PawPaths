@@ -26,3 +26,17 @@ export function roundLocationCoordinates(
     longitude: Number(value.longitude.toFixed(6)) || 0,
   };
 }
+
+/** Parse a decimal latitude/longitude pair, in that order. */
+export function parseLocationCoordinates(
+  value: string,
+): LocationCoordinates | null {
+  const match = value
+    .trim()
+    .match(/^([+-]?\d+(?:\.\d+)?)[ \t]*,[ \t]*([+-]?\d+(?:\.\d+)?)$/);
+  if (!match) return null;
+  return roundLocationCoordinates({
+    latitude: Number(match[1]),
+    longitude: Number(match[2]),
+  });
+}
