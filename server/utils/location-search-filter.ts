@@ -1,5 +1,5 @@
 import {
-  isLocationHazardState,
+  isLocationHazardFilter,
   locationHazards,
 } from "../../shared/utils/location-hazards";
 import type { LocationFilters } from "../../shared/types/locations";
@@ -51,7 +51,7 @@ function avoidRecordedActivity(key: string): Clause {
 
 function hazardStateClause(key: string, value: string): Clause | null {
   const condition = locationHazards.find((hazard) => hazard.key === key);
-  if (!condition || !isLocationHazardState(value)) return null;
+  if (!condition || !isLocationHazardFilter(value)) return null;
   const field = `attributes.hazards.${condition.key}`;
   if (value === "no") return { [field]: "no" };
   const evidence = [
@@ -67,7 +67,7 @@ function hazardStateClause(key: string, value: string): Clause | null {
       {
         $and: [
           { [field]: { $nin: ["yes", "no", "unknown"] } },
-          value === "yes" ? { $or: evidence } : { $nor: evidence },
+          { $or: evidence },
         ],
       },
     ],

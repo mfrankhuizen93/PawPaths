@@ -84,7 +84,6 @@ const hazardOptions = [
   { label: "Any", value: "any" },
   { label: "With", value: "yes" },
   { label: "Without (confirmed absent)", value: "no" },
-  { label: "Unknown", value: "unknown" },
 ];
 function getHazardFilter(key: LocationHazardKey) {
   return (
@@ -190,8 +189,8 @@ function clearFilters() {
     <fieldset class="flex flex-col gap-2">
       <legend class="text-sm font-medium">Hazards</legend>
       <p class="text-muted text-sm">
-        “Without” means confirmed absent. If we have no information either way,
-        choose “Unknown”.
+        “Without” means confirmed absent. Locations with no information only
+        appear when this hazard is set to “Any”.
       </p>
       <div class="grid gap-3 sm:grid-cols-2">
         <UFormField

@@ -3,7 +3,7 @@ import type {
   LocationOffLeashState,
 } from "../types/locations";
 
-import { isLocationHazardState, locationHazards } from "./location-hazards";
+import { isLocationHazardFilter, locationHazards } from "./location-hazards";
 
 export const searchTypes = [
   "beach",
@@ -127,7 +127,7 @@ export function readLocationSearch(query: Record<string, unknown>) {
     const found = hazardStates.find(
       (value) =>
         value.startsWith(`${key}:`) &&
-        isLocationHazardState(value.slice(key.length + 1)),
+        isLocationHazardFilter(value.slice(key.length + 1)),
     );
     return found ? [found] : [];
   });

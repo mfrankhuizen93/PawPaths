@@ -113,7 +113,9 @@ panning the map does not narrow or reset the paginated list. Opening details
 retains search state.
 Off-leash choices are alternatives: selecting “partly” alone does not include
 “everywhere”; selecting both does. Each hazard (including horse and BMX/MTB
-activity) supports with, confirmed without, unknown, and no preference.
+activity) supports with, confirmed without, and no preference. Unknown is a
+stored state, not a filter choice: places with that state are excluded by an
+active filter for the hazard but remain visible with no preference.
 An explicit hazard state overrides existing evidence. Without an explicit state,
 recorded matching tags, warnings or point kinds count as present; missing data
 stays unknown. The location form can record the explicit state in

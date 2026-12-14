@@ -133,6 +133,12 @@ try {
       await filters
         .getByRole("combobox", { name: hazard, exact: true })
         .click();
+      assert.equal(
+        await page
+          .getByRole("option", { name: "Unknown", exact: true })
+          .count(),
+        0,
+      );
       await page.getByRole("option", { name: state, exact: true }).click();
       await filters
         .getByText(`${count} shown · ${count} matching locations`)
@@ -142,8 +148,6 @@ try {
     assert.deepEqual(listQuery.getAll("hazardState"), ["horse trails:yes"]);
     await choose("Horses or horse trails", "Without (confirmed absent)", 2);
     assert.deepEqual(listQuery.getAll("hazardState"), ["horse trails:no"]);
-    await choose("Horses or horse trails", "Unknown", 1);
-    assert.deepEqual(listQuery.getAll("hazardState"), ["horse trails:unknown"]);
     await choose("Horses or horse trails", "Any", 4);
     await choose(
       "BMX or mountain bike trails",
@@ -151,7 +155,8 @@ try {
       2,
     );
     // A non-activity hazard uses exactly the same control and semantics.
-    await choose("Traffic nearby", "Unknown", 2);
+    await choose("Traffic nearby", "With", 0);
+    await choose("Traffic nearby", "Any", 2);
     await page.keyboard.press("Escape");
     await filters.waitFor({ state: "hidden" });
     await page

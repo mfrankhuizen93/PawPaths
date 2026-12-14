@@ -53,6 +53,10 @@ export function isLocationHazardState(
   return value === "yes" || value === "no" || value === "unknown";
 }
 
+export function isLocationHazardFilter(value: unknown): value is "yes" | "no" {
+  return value === "yes" || value === "no";
+}
+
 export function normalizeLocationHazards(value: unknown): LocationHazardStates {
   const result: LocationHazardStates = {};
   if (!value || typeof value !== "object") return result;

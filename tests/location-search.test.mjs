@@ -210,7 +210,7 @@ test("avoiding both horses and bike trails omits either recorded activity, not u
   );
 });
 
-test("all hazard filters distinguish recorded presence, confirmed absence, and unknown", () => {
+test("all hazard filters exclude unknowns when selecting presence or confirmed absence", () => {
   for (const [key, record] of [
     ["horse trails", area({ characteristics: ["horse trails"] })],
     ["mountain bike trails", area({ warnings: ["bmx track"] })],
@@ -224,13 +224,12 @@ test("all hazard filters distinguish recorded presence, confirmed absence, and u
       result({ hazardState: `${key}:${state}` }, data);
     assert.equal(matchesState("yes", record), true, key);
     assert.equal(matchesState("no", record), false, key);
-    assert.equal(matchesState("unknown", record), false, key);
     assert.equal(matchesState("yes", area()), false, key);
     assert.equal(matchesState("no", area()), false, key);
-    assert.equal(matchesState("unknown", area()), true, key);
+    assert.equal(result({}, area()), true, key);
     for (const state of ["yes", "no", "unknown"]) {
       const explicit = { ...record, attributes: { hazards: { [key]: state } } };
-      for (const filter of ["yes", "no", "unknown"])
+      for (const filter of ["yes", "no"])
         assert.equal(matchesState(filter, explicit), filter === state, key);
     }
   }
@@ -242,10 +241,12 @@ test("all hazard filters distinguish recorded presence, confirmed absence, and u
       "traffic nearby:yes",
     ],
   });
-  assert.deepEqual(filters.filters.hazardState, [
-    "horse trails:unknown",
-    "traffic nearby:no",
-  ]);
+  assert.deepEqual(filters.filters.hazardState, ["traffic nearby:no"]);
+  assert.equal(
+    readLocationSearch({ hazardState: "horse trails:unknown" }).filters
+      .hazardState,
+    undefined,
+  );
   assert.deepEqual(readLocationSearch(writeLocationSearch(filters)), filters);
   assert.equal(
     result(
