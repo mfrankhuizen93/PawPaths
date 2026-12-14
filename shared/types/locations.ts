@@ -136,13 +136,14 @@ export type LocationsResponse = {
 
 export type LocationFilters = {
   q?: string;
-  offLeash?: LocationOffLeashState;
+  offLeash?: LocationOffLeashState[];
   fenced?: LocationAttributeState;
   swimming?: LocationAttributeState;
   wheelchairAccessible?: LocationAttributeState;
   parking?: "yes";
   facility?: string[];
   hazard?: string[];
+  avoid?: string[];
   lat?: number;
   lng?: number;
   radiusKm?: number;

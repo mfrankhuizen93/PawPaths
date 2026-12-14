@@ -11,6 +11,8 @@ import { normalizeAreaAttributes } from "#shared/utils/location-contract";
 const DEFAULT_LIMIT = 24;
 const MAX_LIMIT = 100;
 const MAX_VIEWPORT_LIMIT = 1000;
+// Larger than any great-circle distance; unsited results remain in the list.
+const UNKNOWN_DISTANCE_SORT = 21_000_000;
 type MongoFilter = Record<string, unknown>;
 type PipelineStage = Record<string, unknown>;
 
@@ -21,6 +23,7 @@ type LocationReview = {
 type RawLocationItem = {
   _id?: ObjectId;
   searchScore?: number;
+  distanceSort?: number;
   reviewCount?: number;
   ratingCount?: number;
   averageRatingSort?: number;
@@ -31,6 +34,7 @@ type RawLocationItem = {
 
 type LocationCursor = {
   searchScore?: number;
+  distanceSort?: number;
   reviewCount: number;
   averageRatingSort: number;
   ratingCount: number;
@@ -105,7 +109,16 @@ function toCursor(value: QueryValue | QueryValue[]): LocationCursor | null {
       return null;
     }
 
+    if (
+      parsedValue.distanceSort !== undefined &&
+      (!Number.isFinite(parsedValue.distanceSort) ||
+        parsedValue.distanceSort < 0 ||
+        parsedValue.distanceSort > UNKNOWN_DISTANCE_SORT)
+    )
+      return null;
+
     return {
+      distanceSort: parsedValue.distanceSort,
       searchScore: parsedValue.searchScore,
       reviewCount: parsedValue.reviewCount,
       averageRatingSort: parsedValue.averageRatingSort,
@@ -121,6 +134,7 @@ function toCursor(value: QueryValue | QueryValue[]): LocationCursor | null {
 function toNextCursor(
   item: RawLocationItem | undefined,
   includeSearchScore: boolean,
+  includeDistance: boolean,
 ) {
   if (!item?._id) return null;
 
@@ -131,6 +145,9 @@ function toNextCursor(
     name: String(item.name ?? ""),
     id: item._id.toHexString(),
   };
+
+  if (includeDistance)
+    cursor.distanceSort = item.distanceSort ?? UNKNOWN_DISTANCE_SORT;
 
   if (includeSearchScore) {
     cursor.searchScore = Number(item.searchScore ?? 0);
@@ -300,6 +317,7 @@ function buildProjection(options: { compact?: boolean } = {}): MongoFilter {
     attributes: 1,
     routes: 1,
     distanceMeters: 1,
+    distanceSort: 1,
     warnings: { $ifNull: ["$warnings", []] },
     reviewCount: 1,
     ratingCount: 1,
@@ -363,11 +381,65 @@ function buildSearchScoreStage(searchQuery: string): PipelineStage {
   };
 }
 
+function buildDistanceStage(lat: number, lng: number): PipelineStage {
+  const rad = (value: unknown) => ({ $degreesToRadians: value });
+  const sineSquared = (field: string, origin: number) => ({
+    $pow: [{ $sin: rad({ $divide: [{ $subtract: [field, origin] }, 2] }) }, 2],
+  });
+  const haversine = {
+    $add: [
+      sineSquared("$latitude", lat),
+      {
+        $multiply: [
+          { $cos: rad("$latitude") },
+          Math.cos((lat * Math.PI) / 180),
+          sineSquared("$longitude", lng),
+        ],
+      },
+    ],
+  };
+  return {
+    $set: {
+      distanceSort: {
+        $cond: [
+          {
+            $and: [
+              { $isNumber: "$latitude" },
+              { $gte: ["$latitude", -90] },
+              { $lte: ["$latitude", 90] },
+              { $isNumber: "$longitude" },
+              { $gte: ["$longitude", -180] },
+              { $lte: ["$longitude", 180] },
+            ],
+          },
+          {
+            $multiply: [
+              12_742_000,
+              { $asin: { $sqrt: { $max: [0, { $min: [1, haversine] }] } } },
+            ],
+          },
+          UNKNOWN_DISTANCE_SORT,
+        ],
+      },
+    },
+  };
+}
+
 function buildCursorMatchStage(
   cursor: LocationCursor,
   includeSearchScore: boolean,
+  includeDistance: boolean,
 ): PipelineStage {
   const fields = [
+    ...(includeDistance
+      ? [
+          {
+            expression: "$distanceSort",
+            value: cursor.distanceSort ?? UNKNOWN_DISTANCE_SORT,
+            direction: "asc" as const,
+          },
+        ]
+      : []),
     ...(includeSearchScore
       ? [
           {
@@ -433,9 +505,18 @@ function normalizeWarnings(
         : Array.isArray(item.warnings)
           ? item.warnings
           : [];
-    const { _id, averageRatingSort, searchScore, ...rawPublicItem } = item;
+    const {
+      _id,
+      averageRatingSort,
+      searchScore,
+      distanceSort,
+      ...rawPublicItem
+    } = item;
     const publicItem = {
       ...rawPublicItem,
+      ...(distanceSort !== undefined && distanceSort !== UNKNOWN_DISTANCE_SORT
+        ? { distanceMeters: distanceSort }
+        : {}),
       coordinatePoints: item.coordinatePoints ?? [],
       attributes: normalizeAreaAttributes(
         item.attributes,
@@ -472,9 +553,12 @@ export default defineEventHandler(async (event): Promise<LocationsResponse> => {
   const search = readLocationSearch(query);
   const filter = buildLocationSearchFilter(search.filters);
   const searchQuery = search.filters.q ?? "";
-  const boundsFilter = getBoundsFilter(search.bounds ?? {}, {
-    includeCoordinatePoints: false,
-  });
+  const boundsFilter = getBoundsFilter(
+    search.mode === "list" ? {} : (search.bounds ?? {}),
+    {
+      includeCoordinatePoints: false,
+    },
+  );
   const isViewportSearch = query.viewport === "true" && Boolean(boundsFilter);
   if (isViewportSearch) {
     setHeader(event, "Cache-Control", "no-store");
@@ -489,8 +573,13 @@ export default defineEventHandler(async (event): Promise<LocationsResponse> => {
   const lat = search.filters.lat;
   const lng = search.filters.lng;
   const radiusKm = search.filters.radiusKm;
+  const isDistanceSort =
+    search.mode === "list" && lat !== undefined && lng !== undefined;
   const isGeoSearch =
-    lat !== undefined && lng !== undefined && radiusKm !== undefined;
+    search.mode !== "list" &&
+    lat !== undefined &&
+    lng !== undefined &&
+    radiusKm !== undefined;
   const minRating = search.filters.minRating ?? null;
   const projection = buildProjection({ compact: isViewportSearch });
   const ratingFieldsStage = buildRatingFieldsStage();
@@ -538,12 +627,17 @@ export default defineEventHandler(async (event): Promise<LocationsResponse> => {
     pipeline.push(buildSearchScoreStage(searchQuery));
   }
 
-  if (cursor) {
-    pipeline.push(buildCursorMatchStage(cursor, Boolean(searchQuery)));
+  if (isDistanceSort) pipeline.push(buildDistanceStage(lat, lng));
+
+  if (cursor && (cursor.distanceSort !== undefined) === isDistanceSort) {
+    pipeline.push(
+      buildCursorMatchStage(cursor, Boolean(searchQuery), isDistanceSort),
+    );
   }
 
   pipeline.push({
     $sort: {
+      ...(isDistanceSort ? { distanceSort: 1 } : {}),
       ...(searchQuery ? { searchScore: -1 } : {}),
       reviewCount: -1,
       averageRatingSort: -1,
@@ -569,7 +663,7 @@ export default defineEventHandler(async (event): Promise<LocationsResponse> => {
   const total = isViewportSearch ? items.length : (countResult[0]?.total ?? 0);
   const nextCursor =
     !isViewportSearch && isTruncated
-      ? toNextCursor(pageItems.at(-1), Boolean(searchQuery))
+      ? toNextCursor(pageItems.at(-1), Boolean(searchQuery), isDistanceSort)
       : null;
 
   return {

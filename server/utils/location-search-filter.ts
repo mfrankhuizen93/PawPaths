@@ -27,15 +27,43 @@ export function attributeClause(key: string, value: string): Clause {
   return { $or: [{ [`attributes.${key}`]: value }, { $and: fallback }] };
 }
 
+const avoidanceTags: Record<string, string[]> = {
+  horses: ["horse trails", "horses nearby", "horses"],
+  "bike-trails": [
+    "mountain bike trails",
+    "bmx",
+    "bmx trails",
+    "bmx track",
+    "bmx tracks",
+  ],
+};
+
+function avoidRecordedActivity(key: string): Clause {
+  const values = avoidanceTags[key];
+  return {
+    $nor: [{ characteristics: { $in: values } }, { warnings: { $in: values } }],
+  };
+}
+
+function anyOffLeash(): Clause {
+  return {
+    $or: [
+      attributeClause("offLeash", "everywhere"),
+      attributeClause("offLeash", "partial"),
+    ],
+  };
+}
+
 export function buildLocationSearchFilter(filters: LocationFilters): Clause {
   const clauses: Clause[] = [];
-  for (const key of [
-    "offLeash",
-    "fenced",
-    "swimming",
-    "wheelchairAccessible",
-  ] as const) {
-    if (filters[key]) clauses.push(attributeClause(key, filters[key]));
+  if (filters.offLeash?.length) {
+    clauses.push({
+      $or: filters.offLeash.map((value) => attributeClause("offLeash", value)),
+    });
+  }
+  for (const key of ["fenced", "swimming", "wheelchairAccessible"] as const) {
+    const value = filters[key];
+    if (value) clauses.push(attributeClause(key, value));
   }
   if (filters.type?.length) clauses.push({ type: { $in: filters.type } });
   if (filters.excludeType?.length)
@@ -47,12 +75,7 @@ export function buildLocationSearchFilter(filters: LocationFilters): Clause {
     clauses.push(
       attribute
         ? attribute === "offLeash"
-          ? {
-              $or: [
-                attributeClause(attribute, "everywhere"),
-                attributeClause(attribute, "partial"),
-              ],
-            }
+          ? anyOffLeash()
           : attributeClause(attribute, "yes")
         : {
             $or: [
@@ -64,7 +87,19 @@ export function buildLocationSearchFilter(filters: LocationFilters): Clause {
           },
     );
   }
+  for (const key of filters.avoid ?? []) {
+    if (Object.hasOwn(avoidanceTags, key))
+      clauses.push(avoidRecordedActivity(key));
+  }
   for (const value of filters.excludeCharacteristic ?? []) {
+    if (value === "horse trails" || value === "mountain bike trails") {
+      clauses.push(
+        avoidRecordedActivity(
+          value === "horse trails" ? "horses" : "bike-trails",
+        ),
+      );
+      continue;
+    }
     const attribute = characteristicAttributes[value];
     // Legacy arrays and missing point collections cannot establish a negative.
     clauses.push(
