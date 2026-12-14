@@ -210,6 +210,53 @@ test("avoiding both horses and bike trails omits either recorded activity, not u
   );
 });
 
+test("all hazard filters distinguish recorded presence, confirmed absence, and unknown", () => {
+  for (const [key, record] of [
+    ["horse trails", area({ characteristics: ["horse trails"] })],
+    ["mountain bike trails", area({ warnings: ["bmx track"] })],
+    ["cyclists nearby", area({ warnings: ["cyclists nearby"] })],
+    ["livestock nearby", area({ coordinatePoints: [{ kind: "livestock" }] })],
+    ["muddy after rain", area({ warnings: ["muddy after rain"] })],
+    ["traffic nearby", area({ warnings: ["traffic nearby"] })],
+    ["hazard", area({ coordinatePoints: [{ kind: "hazard" }] })],
+  ]) {
+    const matchesState = (state, data) =>
+      result({ hazardState: `${key}:${state}` }, data);
+    assert.equal(matchesState("yes", record), true, key);
+    assert.equal(matchesState("no", record), false, key);
+    assert.equal(matchesState("unknown", record), false, key);
+    assert.equal(matchesState("yes", area()), false, key);
+    assert.equal(matchesState("no", area()), false, key);
+    assert.equal(matchesState("unknown", area()), true, key);
+    for (const state of ["yes", "no", "unknown"]) {
+      const explicit = { ...record, attributes: { hazards: { [key]: state } } };
+      for (const filter of ["yes", "no", "unknown"])
+        assert.equal(matchesState(filter, explicit), filter === state, key);
+    }
+  }
+  const filters = readLocationSearch({
+    hazardState: [
+      "fake:no",
+      "traffic nearby:no",
+      "horse trails:unknown",
+      "traffic nearby:yes",
+    ],
+  });
+  assert.deepEqual(filters.filters.hazardState, [
+    "horse trails:unknown",
+    "traffic nearby:no",
+  ]);
+  assert.deepEqual(readLocationSearch(writeLocationSearch(filters)), filters);
+  assert.equal(
+    result(
+      writeLocationSearch(filters),
+      area({ attributes: { hazards: { "traffic nearby": "no" } } }),
+    ),
+    true,
+  );
+  assert.equal(result(writeLocationSearch(filters), area()), false);
+});
+
 test("search matches names and geographical areas literally, combining all filters", () => {
   assert.equal(
     result({ q: "North Holland" }, area({ province: "North Holland" })),

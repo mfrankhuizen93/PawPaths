@@ -3,6 +3,8 @@ import type {
   LocationOffLeashState,
 } from "../types/locations";
 
+import { isLocationHazardState, locationHazards } from "./location-hazards";
+
 export const searchTypes = [
   "beach",
   "dog playground",
@@ -68,6 +70,7 @@ export const searchQueryKeys = [
   "facility",
   "hazard",
   "avoid",
+  "hazardState",
   "lat",
   "lng",
   "radiusKm",
@@ -116,6 +119,19 @@ export function readLocationSearch(query: Record<string, unknown>) {
     ];
     if (values.length) Object.assign(filters, { [key]: values });
   }
+  const rawHazards = query.hazardState;
+  const hazardStates = (
+    Array.isArray(rawHazards) ? rawHazards : [rawHazards]
+  ).flatMap((value) => (typeof value === "string" ? value.split(",") : []));
+  const validHazards = locationHazards.flatMap(({ key }) => {
+    const found = hazardStates.find(
+      (value) =>
+        value.startsWith(`${key}:`) &&
+        isLocationHazardState(value.slice(key.length + 1)),
+    );
+    return found ? [found] : [];
+  });
+  if (validHazards.length) filters.hazardState = validHazards;
   for (const key of ["fenced", "swimming", "wheelchairAccessible"] as const) {
     const value = first(key);
     if (value === "yes" || value === "no" || value === "unknown")

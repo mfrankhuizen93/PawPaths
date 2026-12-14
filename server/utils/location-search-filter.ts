@@ -1,3 +1,7 @@
+import {
+  isLocationHazardState,
+  locationHazards,
+} from "../../shared/utils/location-hazards";
 import type { LocationFilters } from "../../shared/types/locations";
 
 type Clause = Record<string, unknown>;
@@ -42,6 +46,31 @@ function avoidRecordedActivity(key: string): Clause {
   const values = avoidanceTags[key];
   return {
     $nor: [{ characteristics: { $in: values } }, { warnings: { $in: values } }],
+  };
+}
+
+function hazardStateClause(key: string, value: string): Clause | null {
+  const condition = locationHazards.find((hazard) => hazard.key === key);
+  if (!condition || !isLocationHazardState(value)) return null;
+  const field = `attributes.hazards.${condition.key}`;
+  if (value === "no") return { [field]: "no" };
+  const evidence = [
+    { characteristics: { $in: condition.tags } },
+    { warnings: { $in: condition.tags } },
+    ...("pointKind" in condition
+      ? [{ "coordinatePoints.kind": condition.pointKind }]
+      : []),
+  ];
+  return {
+    $or: [
+      { [field]: value },
+      {
+        $and: [
+          { [field]: { $nin: ["yes", "no", "unknown"] } },
+          value === "yes" ? { $or: evidence } : { $nor: evidence },
+        ],
+      },
+    ],
   };
 }
 
@@ -127,6 +156,11 @@ export function buildLocationSearchFilter(filters: LocationFilters): Clause {
         { characteristics: hazard },
       ],
     });
+  for (const filter of filters.hazardState ?? []) {
+    const [key, state] = filter.split(":");
+    const clause = hazardStateClause(key ?? "", state ?? "");
+    if (clause) clauses.push(clause);
+  }
   if (filters.q) {
     const pattern = new RegExp(
       filters.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),

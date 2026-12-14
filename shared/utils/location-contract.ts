@@ -1,3 +1,4 @@
+import { normalizeLocationHazards } from "./location-hazards";
 import type {
   LocationAreaAttributes,
   LocationCoordinatePoint,
@@ -20,6 +21,7 @@ export function normalizeAreaAttributes(
     return positives.includes(legacy) ? "yes" : "unknown";
   };
   const offLeash = input.offLeash;
+  const hazards = normalizeLocationHazards(input.hazards);
   return {
     offLeash:
       offLeash === "everywhere" ||
@@ -30,6 +32,7 @@ export function normalizeAreaAttributes(
         : positives.includes("off-leash area")
           ? "partial"
           : "unknown",
+    ...(Object.keys(hazards).length ? { hazards } : {}),
     fenced: state("fenced", "fenced"),
     swimming: state("swimming", "swimming water"),
     wheelchairAccessible: state(

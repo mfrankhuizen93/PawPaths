@@ -112,8 +112,12 @@ preserves shared query/filters and remembers the map bounds for returning to Map
 panning the map does not narrow or reset the paginated list. Opening details
 retains search state.
 Off-leash choices are alternatives: selecting “partly” alone does not include
-“everywhere”; selecting both does. Avoided horse and BMX/MTB activity excludes
-recorded matches only, not places lacking data. A reference location sorts the
+“everywhere”; selecting both does. Each hazard (including horse and BMX/MTB
+activity) supports with, confirmed without, unknown, and no preference.
+An explicit hazard state overrides existing evidence. Without an explicit state,
+recorded matching tags, warnings or point kinds count as present; missing data
+stays unknown. The location form can record the explicit state in
+`attributes.hazards`. A reference location sorts the
 list nearest-first without a radius, with missing coordinates last. The radius
 and viewport still limit map searches, not list results.
 URL values take precedence over old local-storage filter preferences. Unknown

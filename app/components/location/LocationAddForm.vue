@@ -64,6 +64,7 @@ function resetForm() {
   form.description = locationDescriptionTemplate;
   form.relatedUrls = [];
   form.photos = [];
+  form.attributes = undefined;
   formResetKey.value += 1;
 }
 

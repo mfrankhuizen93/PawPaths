@@ -10,16 +10,26 @@ const browser = await chromium.launch({
     : {}),
 });
 const places = [
-  ["Far park", "everywhere", null, 85_000],
-  ["Horse park", "partial", "horses", 400],
-  ["Bike park", "everywhere", "bike-trails", 600],
-  ["Nearby park", "partial", null, 900],
-].map(([name, leash, activity, meters], id) => ({
+  [
+    "Far park",
+    "everywhere",
+    { "horse trails": "no", "mountain bike trails": "no" },
+    85_000,
+  ],
+  ["Horse park", "partial", { "horse trails": "yes" }, 400],
+  [
+    "Bike park",
+    "everywhere",
+    { "horse trails": "no", "mountain bike trails": "yes" },
+    600,
+  ],
+  ["Nearby park", "partial", { "mountain bike trails": "no" }, 900],
+].map(([name, leash, hazards, meters], id) => ({
   id: String(id),
   name,
   slug: name.toLowerCase().replace(" ", "-"),
   leash,
-  activity,
+  hazards,
   meters,
   country: "NL",
   city: "Amsterdam",
@@ -55,13 +65,16 @@ try {
       const leash = listQuery
         .getAll("offLeash")
         .flatMap((value) => value.split(","));
-      const avoid = listQuery
-        .getAll("avoid")
-        .flatMap((value) => value.split(","));
+      const conditions = listQuery
+        .getAll("hazardState")
+        .flatMap((value) => value.split(","))
+        .map((value) => value.split(":"));
       let items = places.filter(
         (place) =>
           (!leash.length || leash.includes(place.leash)) &&
-          !avoid.includes(place.activity),
+          conditions.every(
+            ([key, value]) => (place.hazards[key] ?? "unknown") === value,
+          ),
       );
       if (listQuery.has("lat"))
         items = [...items].sort((a, b) => a.meters - b.meters);
@@ -116,14 +129,29 @@ try {
     await both.click();
     await filters.getByText("4 shown · 4 matching locations").waitFor();
     assert.equal(await everywhere.getAttribute("aria-pressed"), "true");
-    await filters
-      .getByRole("button", { name: "Horse trails / horses", exact: true })
-      .click();
-    await filters.getByText("3 shown · 3 matching locations").waitFor();
-    await filters
-      .getByRole("button", { name: "BMX / mountain bike trails", exact: true })
-      .click();
-    await filters.getByText("2 shown · 2 matching locations").waitFor();
+    const choose = async (hazard, state, count) => {
+      await filters
+        .getByRole("combobox", { name: hazard, exact: true })
+        .click();
+      await page.getByRole("option", { name: state, exact: true }).click();
+      await filters
+        .getByText(`${count} shown · ${count} matching locations`)
+        .waitFor();
+    };
+    await choose("Horses or horse trails", "With", 1);
+    assert.deepEqual(listQuery.getAll("hazardState"), ["horse trails:yes"]);
+    await choose("Horses or horse trails", "Without (confirmed absent)", 2);
+    assert.deepEqual(listQuery.getAll("hazardState"), ["horse trails:no"]);
+    await choose("Horses or horse trails", "Unknown", 1);
+    assert.deepEqual(listQuery.getAll("hazardState"), ["horse trails:unknown"]);
+    await choose("Horses or horse trails", "Any", 4);
+    await choose(
+      "BMX or mountain bike trails",
+      "Without (confirmed absent)",
+      2,
+    );
+    // A non-activity hazard uses exactly the same control and semantics.
+    await choose("Traffic nearby", "Unknown", 2);
     await page.keyboard.press("Escape");
     await filters.waitFor({ state: "hidden" });
     await page

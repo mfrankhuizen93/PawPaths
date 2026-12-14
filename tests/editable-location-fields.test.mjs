@@ -174,3 +174,29 @@ test("editable snapshots clone structured attributes and routes", () => {
   assert.equal(payload.attributes.fenced, "no");
   assert.equal(payload.routes[0].name, "Loop");
 });
+
+test("hazard statuses survive edit normalization without inventing legacy negatives", () => {
+  const values = {
+    hazards: {
+      "horse trails": "no",
+      "traffic nearby": "unknown",
+      "mountain bike trails": "yes",
+      hazard: "sometimes",
+      typo: "no",
+    },
+  };
+  const expected = {
+    "horse trails": "no",
+    "mountain bike trails": "yes",
+    "traffic nearby": "unknown",
+  };
+  assert.deepEqual(normalizeAreaAttributes(values).hazards, expected);
+  assert.deepEqual(
+    normalizeEditableLocationFields({ attributes: values }).attributes.hazards,
+    expected,
+  );
+  assert.equal(
+    normalizeAreaAttributes({}, ["horse trails"]).hazards,
+    undefined,
+  );
+});

@@ -1,12 +1,14 @@
 <script lang="ts" setup>
 import type { LocationFilters } from "#shared/types/locations";
 import {
-  searchAvoidance,
   searchFacilities,
-  searchHazards,
   searchOffLeash,
   searchTypes,
 } from "#shared/utils/location-search";
+import {
+  locationHazards,
+  type LocationHazardKey,
+} from "#shared/utils/location-hazards";
 const props = withDefaults(
   defineProps<{
     resultCount?: number;
@@ -24,6 +26,8 @@ const legacyFields = [
   { key: "characteristic", label: "With characteristics" },
   { key: "excludeCharacteristic", label: "Without characteristics" },
   { key: "excludeType", label: "Excluded area types" },
+  { key: "avoid", label: "Legacy activity exclusions" },
+  { key: "hazard", label: "Legacy hazard filters" },
 ] as const;
 const attributeFields = [
   { key: "swimming", label: "Swimming water" },
@@ -41,7 +45,6 @@ const attributeFields = [
 const collectionFields = [
   { key: "type", label: "Area type", values: searchTypes },
   { key: "facility", label: "Facilities", values: searchFacilities },
-  { key: "hazard", label: "Recorded hazards", values: searchHazards },
 ] as const;
 function setValue(key: string, value: unknown) {
   const next = { ...filters.value };
@@ -54,7 +57,7 @@ function setValue(key: string, value: unknown) {
   else Object.assign(next, { [key]: value });
   filters.value = next;
 }
-function toggleOption(key: "offLeash" | "avoid", value: string) {
+function toggleOption(key: "offLeash", value: string) {
   const values: string[] = filters.value[key] ?? [];
   setValue(
     key,
@@ -76,6 +79,54 @@ function toggleBothOffLeash() {
     "offLeash",
     offLeashBoth.value ? other : [...other, "partial", "everywhere"],
   );
+}
+const hazardOptions = [
+  { label: "Any", value: "any" },
+  { label: "With", value: "yes" },
+  { label: "Without (confirmed absent)", value: "no" },
+  { label: "Unknown", value: "unknown" },
+];
+function getHazardFilter(key: LocationHazardKey) {
+  return (
+    filters.value.hazardState
+      ?.find((value) => value.startsWith(`${key}:`))
+      ?.slice(key.length + 1) ?? "any"
+  );
+}
+function setHazardFilter(key: LocationHazardKey, state: string) {
+  const next = { ...filters.value };
+  const choices = (next.hazardState ?? []).filter(
+    (value) => !value.startsWith(`${key}:`),
+  );
+  if (state !== "any") choices.push(`${key}:${state}`);
+  if (choices.length) next.hazardState = choices;
+  else delete next.hazardState;
+  const hazards = next.hazard?.filter(
+    (value) =>
+      value !== key && !(key === "livestock nearby" && value === "livestock"),
+  );
+  const avoid = next.avoid?.filter(
+    (value) =>
+      !(key === "horse trails" && value === "horses") &&
+      !(key === "mountain bike trails" && value === "bike-trails"),
+  );
+  const excludedCharacteristics = next.excludeCharacteristic?.filter(
+    (value) => value !== key,
+  );
+  const includedCharacteristics = next.characteristic?.filter(
+    (value) => value !== key,
+  );
+  if (hazards?.length) next.hazard = hazards;
+  else delete next.hazard;
+  if (avoid?.length) next.avoid = avoid;
+  else delete next.avoid;
+  if (excludedCharacteristics?.length)
+    next.excludeCharacteristic = excludedCharacteristics;
+  else delete next.excludeCharacteristic;
+  if (includedCharacteristics?.length)
+    next.characteristic = includedCharacteristics;
+  else delete next.characteristic;
+  filters.value = next;
 }
 function clearFilters() {
   const { q, lat, lng, radiusKm } = filters.value;
@@ -137,22 +188,25 @@ function clearFilters() {
       </div>
     </fieldset>
     <fieldset class="flex flex-col gap-2">
-      <legend class="text-sm font-medium">Avoid recorded activity</legend>
+      <legend class="text-sm font-medium">Hazards</legend>
       <p class="text-muted text-sm">
-        Hides places with these recorded activities; unmarked places may still
-        have them.
+        “Without” means confirmed absent. If we have no information either way,
+        choose “Unknown”.
       </p>
-      <div class="flex flex-wrap gap-2">
-        <UButton
-          v-for="option in searchAvoidance"
-          :key="option.value"
-          :label="option.label"
-          :aria-pressed="filters.avoid?.includes(option.value) ?? false"
-          :variant="filters.avoid?.includes(option.value) ? 'solid' : 'soft'"
-          class="min-h-10"
-          type="button"
-          @click="toggleOption('avoid', option.value)"
-        />
+      <div class="grid gap-3 sm:grid-cols-2">
+        <UFormField
+          v-for="{ key, label } in locationHazards"
+          :key="key"
+          :label="label"
+        >
+          <USelect
+            :model-value="getHazardFilter(key)"
+            :items="hazardOptions"
+            class="w-full"
+            :ui="{ base: 'text-base' }"
+            @update:model-value="setHazardFilter(key, $event)"
+          />
+        </UFormField>
       </div>
     </fieldset>
     <div class="grid gap-4 sm:grid-cols-2">
