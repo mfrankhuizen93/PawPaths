@@ -116,10 +116,12 @@ Off-leash choices are alternatives: selecting “partly” alone does not includ
 activity) supports with, confirmed without, and no preference. Unknown is a
 stored state, not a filter choice: places with that state are excluded by an
 active filter for the hazard but remain visible with no preference.
-An explicit hazard state overrides existing evidence. Without an explicit state,
-recorded matching tags, warnings or point kinds count as present; missing data
-stays unknown. The location form can record the explicit state in
-`attributes.hazards`. A reference location sorts the
+Without an explicit state, matching stored tags, warnings or point kinds count
+as present; missing data stays unknown. An explicit absence matches "without"
+only if none of that evidence remains. A conflicting location does not match
+either choice for that hazard, but can still appear without that filter.
+Searching never edits or removes stored evidence. The location form records the
+explicit state in `attributes.hazards`. A reference location sorts the
 list nearest-first without a radius, with missing coordinates last. The radius
 and viewport still limit map searches, not list results.
 URL values take precedence over old local-storage filter preferences. Unknown

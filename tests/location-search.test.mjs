@@ -228,9 +228,18 @@ test("all hazard filters exclude unknowns when selecting presence or confirmed a
     assert.equal(matchesState("no", area()), false, key);
     assert.equal(result({}, area()), true, key);
     for (const state of ["yes", "no", "unknown"]) {
-      const explicit = { ...record, attributes: { hazards: { [key]: state } } };
-      for (const filter of ["yes", "no"])
+      const attributes = { hazards: { [key]: state } };
+      const explicit = area({ attributes });
+      const withEvidence = { ...record, attributes };
+      for (const filter of ["yes", "no"]) {
         assert.equal(matchesState(filter, explicit), filter === state, key);
+        assert.equal(
+          matchesState(filter, withEvidence),
+          filter === "yes" && state === "yes",
+          key,
+        );
+      }
+      assert.equal(result({}, withEvidence), true, key);
     }
   }
   const filters = readLocationSearch({
@@ -256,6 +265,22 @@ test("all hazard filters exclude unknowns when selecting presence or confirmed a
     true,
   );
   assert.equal(result(writeLocationSearch(filters), area()), false);
+});
+
+test("a conflicting marker excludes a location even when its other hazard matches", () => {
+  const hazards = { "livestock nearby": "no", "horse trails": "no" };
+  const clean = area({
+    attributes: { hazards },
+    coordinatePoints: [{ kind: "parking" }],
+  });
+  const marked = {
+    ...clean,
+    coordinatePoints: [...clean.coordinatePoints, { kind: "livestock" }],
+  };
+  const query = { hazardState: ["horse trails:no", "livestock nearby:no"] };
+  assert.equal(result(query, clean), true);
+  assert.equal(result(query, marked), false);
+  assert.equal(result({ hazardState: "horse trails:no" }, marked), true);
 });
 
 test("search matches names and geographical areas literally, combining all filters", () => {

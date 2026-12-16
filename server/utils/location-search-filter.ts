@@ -53,7 +53,6 @@ function hazardStateClause(key: string, value: string): Clause | null {
   const condition = locationHazards.find((hazard) => hazard.key === key);
   if (!condition || !isLocationHazardFilter(value)) return null;
   const field = `attributes.hazards.${condition.key}`;
-  if (value === "no") return { [field]: "no" };
   const evidence = [
     { characteristics: { $in: condition.tags } },
     { warnings: { $in: condition.tags } },
@@ -61,6 +60,8 @@ function hazardStateClause(key: string, value: string): Clause | null {
       ? [{ "coordinatePoints.kind": condition.pointKind }]
       : []),
   ];
+  // An explicit absence is not confirmed while evidence of presence remains.
+  if (value === "no") return { [field]: "no", $nor: evidence };
   return {
     $or: [
       { [field]: value },
