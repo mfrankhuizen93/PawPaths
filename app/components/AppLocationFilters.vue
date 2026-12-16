@@ -2,54 +2,49 @@
 import type { LocationFilters } from "#shared/types/locations";
 import {
   searchFacilities,
-  searchHazards,
+  searchOffLeash,
   searchTypes,
 } from "#shared/utils/location-search";
-import type { GeocodeResult } from "#shared/types/geo";
-
-withDefaults(defineProps<{ resultCount?: number; total?: number }>(), {
-  resultCount: 0,
-  total: 0,
-});
+import {
+  locationHazards,
+  type LocationHazardKey,
+} from "#shared/utils/location-hazards";
+const props = withDefaults(
+  defineProps<{
+    resultCount?: number;
+    total?: number;
+    mode?: "map" | "list";
+  }>(),
+  {
+    resultCount: 0,
+    total: 0,
+    mode: "map",
+  },
+);
 const filters = defineModel<LocationFilters>({ default: () => ({}) });
-const locating = ref(false);
-const locationError = ref("");
-const radius = ref(10);
 const legacyFields = [
   { key: "characteristic", label: "With characteristics" },
   { key: "excludeCharacteristic", label: "Without characteristics" },
   { key: "excludeType", label: "Excluded area types" },
+  { key: "avoid", label: "Legacy activity exclusions" },
+  { key: "hazard", label: "Legacy hazard filters" },
 ] as const;
 const attributeFields = [
-  {
-    key: "offLeash",
-    label: "Off-leash",
-    items: [
-      { label: "Any", value: "any" },
-      { label: "Everywhere allowed", value: "everywhere" },
-      { label: "Partially allowed", value: "partial" },
-      { label: "Not allowed", value: "not-allowed" },
-      { label: "Unknown", value: "unknown" },
-    ],
-  },
-  ...[
-    { key: "swimming", label: "Swimming water" },
-    { key: "fenced", label: "Fenced" },
-    { key: "wheelchairAccessible", label: "Wheelchair accessible" },
-  ].map((field) => ({
-    ...field,
-    items: [
-      { label: "Any", value: "any" },
-      { label: "Yes", value: "yes" },
-      { label: "No", value: "no" },
-      { label: "Unknown", value: "unknown" },
-    ],
-  })),
-];
+  { key: "swimming", label: "Swimming water" },
+  { key: "fenced", label: "Fenced" },
+  { key: "wheelchairAccessible", label: "Wheelchair accessible" },
+].map((field) => ({
+  ...field,
+  items: [
+    { label: "Any", value: "any" },
+    { label: "Yes", value: "yes" },
+    { label: "No", value: "no" },
+    { label: "Unknown", value: "unknown" },
+  ],
+}));
 const collectionFields = [
   { key: "type", label: "Area type", values: searchTypes },
   { key: "facility", label: "Facilities", values: searchFacilities },
-  { key: "hazard", label: "Recorded hazards", values: searchHazards },
 ] as const;
 function setValue(key: string, value: unknown) {
   const next = { ...filters.value };
@@ -62,43 +57,84 @@ function setValue(key: string, value: unknown) {
   else Object.assign(next, { [key]: value });
   filters.value = next;
 }
-function setArea(result: GeocodeResult) {
+function toggleOption(key: "offLeash", value: string) {
+  const values: string[] = filters.value[key] ?? [];
+  setValue(
+    key,
+    values.includes(value)
+      ? values.filter((item) => item !== value)
+      : [...values, value],
+  );
+}
+const offLeashBoth = computed(
+  () =>
+    filters.value.offLeash?.includes("partial") === true &&
+    filters.value.offLeash.includes("everywhere"),
+);
+function toggleBothOffLeash() {
+  const other = (filters.value.offLeash ?? []).filter(
+    (value) => value !== "partial" && value !== "everywhere",
+  );
+  setValue(
+    "offLeash",
+    offLeashBoth.value ? other : [...other, "partial", "everywhere"],
+  );
+}
+const hazardOptions = [
+  { label: "Any", value: "any" },
+  { label: "With", value: "yes" },
+  { label: "Without (confirmed absent)", value: "no" },
+];
+function getHazardFilter(key: LocationHazardKey) {
+  return (
+    filters.value.hazardState
+      ?.find((value) => value.startsWith(`${key}:`))
+      ?.slice(key.length + 1) ?? "any"
+  );
+}
+function setHazardFilter(key: LocationHazardKey, state: string) {
+  const next = { ...filters.value };
+  const choices = (next.hazardState ?? []).filter(
+    (value) => !value.startsWith(`${key}:`),
+  );
+  if (state !== "any") choices.push(`${key}:${state}`);
+  if (choices.length) next.hazardState = choices;
+  else delete next.hazardState;
+  const hazards = next.hazard?.filter(
+    (value) =>
+      value !== key && !(key === "livestock nearby" && value === "livestock"),
+  );
+  const avoid = next.avoid?.filter(
+    (value) =>
+      !(key === "horse trails" && value === "horses") &&
+      !(key === "mountain bike trails" && value === "bike-trails"),
+  );
+  const excludedCharacteristics = next.excludeCharacteristic?.filter(
+    (value) => value !== key,
+  );
+  const includedCharacteristics = next.characteristic?.filter(
+    (value) => value !== key,
+  );
+  if (hazards?.length) next.hazard = hazards;
+  else delete next.hazard;
+  if (avoid?.length) next.avoid = avoid;
+  else delete next.avoid;
+  if (excludedCharacteristics?.length)
+    next.excludeCharacteristic = excludedCharacteristics;
+  else delete next.excludeCharacteristic;
+  if (includedCharacteristics?.length)
+    next.characteristic = includedCharacteristics;
+  else delete next.characteristic;
+  filters.value = next;
+}
+function clearFilters() {
+  const { q, lat, lng, radiusKm } = filters.value;
   filters.value = {
-    ...filters.value,
-    lat: result.latitude,
-    lng: result.longitude,
-    radiusKm: radius.value,
+    ...(q ? { q } : {}),
+    ...(props.mode === "list" && lat !== undefined && lng !== undefined
+      ? { lat, lng, radiusKm }
+      : {}),
   };
-}
-function clearNearby() {
-  const { lat, lng, radiusKm, ...rest } = filters.value;
-  filters.value = rest;
-}
-async function useNearby() {
-  locationError.value = "";
-  locating.value = true;
-  try {
-    const position = await new Promise<GeolocationPosition>(
-      (resolve, reject) => {
-        if (!navigator.geolocation) return reject(new Error("Unavailable"));
-        navigator.geolocation.getCurrentPosition(resolve, reject, {
-          timeout: 10000,
-          maximumAge: 60000,
-        });
-      },
-    );
-    filters.value = {
-      ...filters.value,
-      lat: position.coords.latitude,
-      lng: position.coords.longitude,
-      radiusKm: radius.value,
-    };
-  } catch {
-    locationError.value =
-      "Could not get your location. Allow location access or search for an area instead.";
-  } finally {
-    locating.value = false;
-  }
 }
 </script>
 
@@ -124,6 +160,54 @@ async function useNearby() {
         />
       </div>
     </template>
+    <fieldset class="flex flex-col gap-2">
+      <legend class="text-sm font-medium">Off-leash</legend>
+      <p class="text-muted text-sm">
+        Choose one or more options. No selection shows all.
+      </p>
+      <div class="flex flex-wrap gap-2">
+        <UButton
+          label="Off-leash in all or part"
+          :aria-pressed="offLeashBoth"
+          :variant="offLeashBoth ? 'solid' : 'soft'"
+          class="min-h-10"
+          type="button"
+          @click="toggleBothOffLeash"
+        />
+        <UButton
+          v-for="option in searchOffLeash"
+          :key="option.value"
+          :label="option.label"
+          :aria-pressed="filters.offLeash?.includes(option.value) ?? false"
+          :variant="filters.offLeash?.includes(option.value) ? 'solid' : 'soft'"
+          class="min-h-10"
+          type="button"
+          @click="toggleOption('offLeash', option.value)"
+        />
+      </div>
+    </fieldset>
+    <fieldset class="flex flex-col gap-2">
+      <legend class="text-sm font-medium">Hazards</legend>
+      <p class="text-muted text-sm">
+        “Without” means confirmed absent. Locations with no information only
+        appear when this hazard is set to “Any”.
+      </p>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <UFormField
+          v-for="{ key, label } in locationHazards"
+          :key="key"
+          :label="label"
+        >
+          <USelect
+            :model-value="getHazardFilter(key)"
+            :items="hazardOptions"
+            class="w-full"
+            :ui="{ base: 'text-base' }"
+            @update:model-value="setHazardFilter(key, $event)"
+          />
+        </UFormField>
+      </div>
+    </fieldset>
     <div class="grid gap-4 sm:grid-cols-2">
       <UFormField
         v-for="field in attributeFields"
@@ -190,46 +274,10 @@ async function useNearby() {
         />
       </UFormField>
     </div>
-    <USeparator label="Distance" />
-    <UFormField label="Search near an area">
-      <AppAddressSearch class="w-full" @selected="setArea" />
-    </UFormField>
-    <UFormField label="Within">
-      <USelect
-        :model-value="filters.radiusKm ?? radius"
-        :items="
-          [1, 5, 10, 25, 50, 100].map((value) => ({
-            label: `${value} km`,
-            value,
-          }))
-        "
-        class="w-full"
-        :ui="{ base: 'text-base' }"
-        @update:model-value="
-          radius = $event;
-          filters.radiusKm ? setValue('radiusKm', $event) : undefined;
-        "
-      />
-    </UFormField>
-    <div class="flex flex-wrap gap-2">
-      <UButton
-        label="Near me"
-        icon="i-lucide-locate"
-        :loading="locating"
-        @click="useNearby"
-      />
-      <UButton
-        v-if="filters.radiusKm"
-        label="Clear distance"
-        variant="soft"
-        @click="clearNearby"
-      />
-    </div>
-    <p v-if="filters.radiusKm" role="status" class="text-muted text-sm">
-      Within {{ filters.radiusKm }} km of {{ filters.lat?.toFixed(3) }},
-      {{ filters.lng?.toFixed(3) }}.
-    </p>
-    <UAlert v-if="locationError" :title="locationError" color="warning" />
+    <template v-if="mode === 'map'">
+      <USeparator label="Distance" />
+      <LocationDistanceControls v-model="filters" mode="map" />
+    </template>
     <div class="flex flex-wrap items-center justify-between gap-3">
       <p role="status" class="text-muted text-sm">
         {{ resultCount }} shown · {{ total }} matching locations
@@ -238,7 +286,7 @@ async function useNearby() {
         label="Clear filters"
         color="neutral"
         variant="ghost"
-        @click="filters = filters.q ? { q: filters.q } : {}"
+        @click="clearFilters"
       />
     </div>
   </div>

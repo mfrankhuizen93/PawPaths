@@ -1,3 +1,4 @@
+import type { LocationHazardStates } from "../utils/location-hazards";
 export type LocationResult = {
   locations: LocationListItem[];
   total: number;
@@ -62,6 +63,7 @@ export type LocationAreaAttributes = {
   fenced: LocationAttributeState;
   swimming: LocationAttributeState;
   wheelchairAccessible: LocationAttributeState;
+  hazards?: LocationHazardStates;
 };
 
 /** An external walking route, not a destination point or an area boundary. */
@@ -136,13 +138,15 @@ export type LocationsResponse = {
 
 export type LocationFilters = {
   q?: string;
-  offLeash?: LocationOffLeashState;
+  offLeash?: LocationOffLeashState[];
   fenced?: LocationAttributeState;
   swimming?: LocationAttributeState;
   wheelchairAccessible?: LocationAttributeState;
   parking?: "yes";
   facility?: string[];
   hazard?: string[];
+  hazardState?: string[];
+  avoid?: string[];
   lat?: number;
   lng?: number;
   radiusKm?: number;

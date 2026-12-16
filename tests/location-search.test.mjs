@@ -29,6 +29,8 @@ function matches(record, clause) {
     if (key === "$and")
       return expected.every((value) => matches(record, value));
     if (key === "$or") return expected.some((value) => matches(record, value));
+    if (key === "$nor")
+      return !expected.some((value) => matches(record, value));
     if (key === "$expr") return expected.$eq[0] === expected.$eq[1];
     const actual = values(record, key);
     if (expected instanceof RegExp)
@@ -171,6 +173,116 @@ test("facilities, parking and hazards require recorded positive evidence; legacy
   );
 });
 
+test("off-leash states combine as alternatives and preserve old single-choice URLs", () => {
+  const everywhere = area({ attributes: { offLeash: "everywhere" } });
+  const partial = area({ characteristics: ["off-leash area"] });
+  const query = { offLeash: ["partial", "everywhere"] };
+  assert.equal(result({ offLeash: "partial" }, everywhere), false);
+  assert.equal(result(query, everywhere), true);
+  assert.equal(result(query, partial), true);
+  assert.equal(result(query, area()), false);
+  assert.equal(result({ offLeash: ["partial", "unknown"] }, area()), true);
+  assert.deepEqual(
+    readLocationSearch(writeLocationSearch(readLocationSearch(query))).filters
+      .offLeash,
+    query.offLeash,
+  );
+});
+
+test("avoiding both horses and bike trails omits either recorded activity, not unknowns or ordinary cyclists", () => {
+  const query = { avoid: ["horses", "bike-trails", "unknown-choice"] };
+  assert.deepEqual(readLocationSearch(query).filters.avoid, [
+    "horses",
+    "bike-trails",
+  ]);
+  for (const tag of ["horse trails", "mountain bike trails", "bmx track"])
+    assert.equal(result(query, area({ characteristics: [tag] })), false);
+  assert.equal(result(query, area({ warnings: ["horses nearby"] })), false);
+  assert.equal(result(query, area({ warnings: ["cyclists nearby"] })), true);
+  assert.equal(result(query, area({ characteristics: undefined })), true);
+  assert.equal(result({ excludeCharacteristic: "horse trails" }, area()), true);
+  assert.equal(
+    result(
+      { excludeCharacteristic: "horse trails" },
+      area({ characteristics: ["horse trails"] }),
+    ),
+    false,
+  );
+});
+
+test("all hazard filters exclude unknowns when selecting presence or confirmed absence", () => {
+  for (const [key, record] of [
+    ["horse trails", area({ characteristics: ["horse trails"] })],
+    ["mountain bike trails", area({ warnings: ["bmx track"] })],
+    ["cyclists nearby", area({ warnings: ["cyclists nearby"] })],
+    ["livestock nearby", area({ coordinatePoints: [{ kind: "livestock" }] })],
+    ["muddy after rain", area({ warnings: ["muddy after rain"] })],
+    ["traffic nearby", area({ warnings: ["traffic nearby"] })],
+    ["hazard", area({ coordinatePoints: [{ kind: "hazard" }] })],
+  ]) {
+    const matchesState = (state, data) =>
+      result({ hazardState: `${key}:${state}` }, data);
+    assert.equal(matchesState("yes", record), true, key);
+    assert.equal(matchesState("no", record), false, key);
+    assert.equal(matchesState("yes", area()), false, key);
+    assert.equal(matchesState("no", area()), false, key);
+    assert.equal(result({}, area()), true, key);
+    for (const state of ["yes", "no", "unknown"]) {
+      const attributes = { hazards: { [key]: state } };
+      const explicit = area({ attributes });
+      const withEvidence = { ...record, attributes };
+      for (const filter of ["yes", "no"]) {
+        assert.equal(matchesState(filter, explicit), filter === state, key);
+        assert.equal(
+          matchesState(filter, withEvidence),
+          filter === "yes" && state === "yes",
+          key,
+        );
+      }
+      assert.equal(result({}, withEvidence), true, key);
+    }
+  }
+  const filters = readLocationSearch({
+    hazardState: [
+      "fake:no",
+      "traffic nearby:no",
+      "horse trails:unknown",
+      "traffic nearby:yes",
+    ],
+  });
+  assert.deepEqual(filters.filters.hazardState, ["traffic nearby:no"]);
+  assert.equal(
+    readLocationSearch({ hazardState: "horse trails:unknown" }).filters
+      .hazardState,
+    undefined,
+  );
+  assert.deepEqual(readLocationSearch(writeLocationSearch(filters)), filters);
+  assert.equal(
+    result(
+      writeLocationSearch(filters),
+      area({ attributes: { hazards: { "traffic nearby": "no" } } }),
+    ),
+    true,
+  );
+  assert.equal(result(writeLocationSearch(filters), area()), false);
+});
+
+test("a conflicting marker excludes a location even when its other hazard matches", () => {
+  const hazards = { "livestock nearby": "no", "horse trails": "no" };
+  const clean = area({
+    attributes: { hazards },
+    coordinatePoints: [{ kind: "parking" }],
+  });
+  const marked = {
+    ...clean,
+    coordinatePoints: [...clean.coordinatePoints, { kind: "livestock" }],
+  };
+  const query = { hazardState: ["horse trails:no", "livestock nearby:no"] };
+  assert.equal(result(query, clean), true);
+  assert.equal(result(query, marked), false);
+  assert.equal(result({ hazardState: "horse trails:no" }, marked), true);
+});
+
 test("search matches names and geographical areas literally, combining all filters", () => {
   assert.equal(
     result({ q: "North Holland" }, area({ province: "North Holland" })),
@@ -249,7 +361,7 @@ test("stale and malformed URL values are normalized without creating a zero-degr
 });
 
 const require = createRequire(import.meta.url);
-async function api(query) {
+async function api(query, items = []) {
   const pipelines = [];
   const source = await fs.readFile("server/api/locations.get.ts", "utf8");
   const code = transformSync(source, { loader: "ts", format: "cjs" }).code;
@@ -268,7 +380,9 @@ async function api(query) {
             aggregate: (pipeline) => ({
               toArray: async () => {
                 pipelines.push(pipeline);
-                return [];
+                return pipeline.at(-1)?.$count
+                  ? [{ total: items.length }]
+                  : items;
               },
             }),
           }),
@@ -330,10 +444,64 @@ test("API intersects distance and viewport, excludes unrated results, and keeps 
   assert.ok(malformed.pipelines[0][0].$match);
 });
 
+test("list distance keeps all matches, puts distance first in sort and cursor, and retains unsited items", async () => {
+  const { ObjectId } = require("mongodb");
+  const params = {
+    mode: "list",
+    lat: "52",
+    lng: "4",
+    radiusKm: "1",
+    west: "3",
+    east: "5",
+    south: "51",
+    north: "53",
+    q: "Park",
+    limit: "1",
+  };
+  const make = (distanceSort) => ({
+    _id: new ObjectId(),
+    name: "Park",
+    distanceSort,
+  });
+  const nearby = make(900);
+  const far = make(79_200);
+  const unsited = make(21_000_000);
+  const first = await api(params, [nearby, far, unsited]);
+  const [results, count] = first.pipelines;
+  assert.deepEqual(results[0].$match.status, "published");
+  assert.ok(!results.some((stage) => stage.$geoNear));
+  assert.ok(!count.some((stage) => stage.$set?.distanceSort));
+  assert.equal(first.response.total, 3);
+  assert.equal(first.response.items[0].distanceMeters, 900);
+  assert.equal(first.response.items[0].distanceSort, undefined);
+  assert.equal(
+    Object.keys(results.find((stage) => stage.$sort).$sort)[0],
+    "distanceSort",
+  );
+  const cursor = JSON.parse(
+    Buffer.from(first.response.nextCursor, "base64url").toString("utf8"),
+  );
+  assert.equal(cursor.distanceSort, 900);
+  const next = await api({ ...params, cursor: first.response.nextCursor }, [
+    far,
+    unsited,
+  ]);
+  assert.deepEqual(
+    next.pipelines[0].find((stage) => stage.$match?.$expr).$match.$expr.$or[0],
+    { $and: [{ $gt: ["$distanceSort", 900] }] },
+  );
+  assert.equal(next.response.items[0].distanceMeters, 79_200);
+  const last = await api(params, [unsited]);
+  assert.equal(last.response.items[0].distanceMeters, undefined);
+});
+
 test("list requests ignore remembered map bounds and keep pagination stable across viewport/mode changes", async () => {
   const { parse, compileScript } = await import("@vue/compiler-sfc");
   const { computed, ref } = await import("vue");
-  const source = await fs.readFile("app/components/location/LocationExplorer.vue", "utf8");
+  const source = await fs.readFile(
+    "app/components/location/LocationExplorer.vue",
+    "utf8",
+  );
   const { descriptor } = parse(source);
   const script = compileScript(descriptor, { id: "search-list-query" });
   const declaration = script.scriptSetupAst
@@ -371,19 +539,21 @@ test("list requests ignore remembered map bounds and keep pagination stable acro
   const original = query.value;
   assert.deepEqual(original, {
     limit: 20,
+    mode: "list",
     q: "Dunes",
     parking: "yes",
     minRating: 4,
     lat: 52,
     lng: 4,
-    radiusKm: 10,
   });
   route.value = { ...route.value, mode: "list", west: "-10", east: "-9" };
   assert.equal(query.value, original);
   route.value = { ...route.value, mode: "map", west: "-8", east: "-7" };
   assert.equal(query.value, original);
   route.value = { ...route.value, radiusKm: "25" };
+  assert.equal(query.value, original);
+  assert.equal(query.value.radiusKm, undefined);
+  route.value = { ...route.value, lat: "53" };
   assert.notEqual(query.value, original);
-  assert.equal(query.value.radiusKm, 25);
   assert.equal(query.value.west, undefined);
 });

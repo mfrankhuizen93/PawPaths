@@ -219,15 +219,16 @@ const reviewForm = ref({
   text: "",
 });
 
-const locationsQuery = computed<LocationFilters & { limit: number }>(
-  (previous) => {
-    const query = { limit: 20, ...activeFilters.value };
-    // Viewport and mode changes must not refetch or reset the paginated list.
-    return previous && JSON.stringify(previous) === JSON.stringify(query)
-      ? previous
-      : query;
-  },
-);
+const locationsQuery = computed<
+  LocationFilters & { limit: number; mode: "list" }
+>((previous) => {
+  const { radiusKm: _radius, ...listFilters } = activeFilters.value;
+  const query = { limit: 20, mode: "list" as const, ...listFilters };
+  // Viewport and mode changes must not refetch or reset the paginated list.
+  return previous && JSON.stringify(previous) === JSON.stringify(query)
+    ? previous
+    : query;
+});
 
 const {
   data,

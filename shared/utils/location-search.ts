@@ -1,4 +1,9 @@
-import type { LocationFilters } from "../types/locations";
+import type {
+  LocationFilters,
+  LocationOffLeashState,
+} from "../types/locations";
+
+import { isLocationHazardFilter, locationHazards } from "./location-hazards";
 
 export const searchTypes = [
   "beach",
@@ -23,6 +28,16 @@ export const searchHazards = [
   "traffic nearby",
   "horse trails",
   "mountain bike trails",
+];
+export const searchOffLeash = [
+  { label: "Off-leash everywhere", value: "everywhere" },
+  { label: "Partly off-leash", value: "partial" },
+  { label: "Not allowed", value: "not-allowed" },
+  { label: "Unknown", value: "unknown" },
+] satisfies { label: string; value: LocationOffLeashState }[];
+export const searchAvoidance = [
+  { label: "Horse trails / horses", value: "horses" },
+  { label: "BMX / mountain bike trails", value: "bike-trails" },
 ];
 export const searchCharacteristics = [
   "off-leash area",
@@ -54,6 +69,8 @@ export const searchQueryKeys = [
   "parking",
   "facility",
   "hazard",
+  "avoid",
+  "hazardState",
   "lat",
   "lng",
   "radiusKm",
@@ -87,6 +104,8 @@ export function readLocationSearch(query: Record<string, unknown>) {
     excludeCharacteristic: searchCharacteristics,
     facility: searchFacilities,
     hazard: searchHazards,
+    offLeash: searchOffLeash.map(({ value }) => value),
+    avoid: searchAvoidance.map(({ value }) => value),
   })) {
     const raw = query[key];
     const values = [
@@ -100,25 +119,32 @@ export function readLocationSearch(query: Record<string, unknown>) {
     ];
     if (values.length) Object.assign(filters, { [key]: values });
   }
+  const rawHazards = query.hazardState;
+  const hazardStates = (
+    Array.isArray(rawHazards) ? rawHazards : [rawHazards]
+  ).flatMap((value) => (typeof value === "string" ? value.split(",") : []));
+  const validHazards = locationHazards.flatMap(({ key }) => {
+    const found = hazardStates.find(
+      (value) =>
+        value.startsWith(`${key}:`) &&
+        isLocationHazardFilter(value.slice(key.length + 1)),
+    );
+    return found ? [found] : [];
+  });
+  if (validHazards.length) filters.hazardState = validHazards;
   for (const key of ["fenced", "swimming", "wheelchairAccessible"] as const) {
     const value = first(key);
     if (value === "yes" || value === "no" || value === "unknown")
       filters[key] = value;
   }
-  const offLeash = first("offLeash");
-  if (
-    offLeash === "everywhere" ||
-    offLeash === "partial" ||
-    offLeash === "not-allowed" ||
-    offLeash === "unknown"
-  )
-    filters.offLeash = offLeash;
   if (first("parking") === "yes") filters.parking = "yes";
   const lat = number("lat", -90, 90),
     lng = number("lng", -180, 180),
     radiusKm = number("radiusKm", 0.1, 500);
-  if (lat !== undefined && lng !== undefined && radiusKm !== undefined)
-    Object.assign(filters, { lat, lng, radiusKm });
+  if (lat !== undefined && lng !== undefined) {
+    Object.assign(filters, { lat, lng });
+    if (radiusKm !== undefined) filters.radiusKm = radiusKm;
+  }
   const west = number("west", -180, 180),
     east = number("east", -180, 180),
     south = number("south", -90, 90),

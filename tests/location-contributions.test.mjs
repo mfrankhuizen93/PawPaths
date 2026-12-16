@@ -624,3 +624,23 @@ test("confirmed add/edit positions survive normalization, submission reload, rev
   assert.equal(loaded.longitude, 4.222222);
   assert.deepEqual(published.location.coordinates, [4.222222, 52.111111]);
 });
+
+test("submission validation preserves explicit hazard states without creating absent values", () => {
+  const clean = sanitizeLocationPayload({
+    ...locationPayload(),
+    attributes: {
+      hazards: {
+        "horse trails": "no",
+        "traffic nearby": "unknown",
+        "livestock nearby": "yes",
+        "not a hazard": "no",
+      },
+    },
+  });
+  assert.deepEqual(clean.attributes.hazards, {
+    "horse trails": "no",
+    "traffic nearby": "unknown",
+    "livestock nearby": "yes",
+  });
+  assert.equal(clean.attributes.hazards["mountain bike trails"], undefined);
+});

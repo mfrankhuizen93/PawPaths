@@ -20,6 +20,10 @@ import AppMarkdownText from "~/components/common/AppMarkdownText.vue";
 import LocationAreaTabs from "~/components/location/LocationAreaTabs.vue";
 import AppPhotoLanes from "~/components/AppPhotoLanes.vue";
 
+import LocationHazardFields from "~/components/location/LocationHazardFields.vue";
+import { normalizeAreaAttributes } from "#shared/utils/location-contract";
+import type { LocationHazardStates } from "#shared/utils/location-hazards";
+
 const props = withDefaults(
   defineProps<{
     publicLocation?: LocationListItem;
@@ -64,6 +68,18 @@ const emit = defineEmits<{
 }>();
 
 const form = defineModel<EditableLocationFields>({ required: true });
+const hazardStates = computed<LocationHazardStates>({
+  get: () => form.value.attributes?.hazards ?? {},
+  set: (hazards) => {
+    const attributes = normalizeAreaAttributes(
+      form.value.attributes,
+      form.value.characteristics,
+    );
+    if (Object.keys(hazards).length) attributes.hazards = hazards;
+    else delete attributes.hazards;
+    form.value.attributes = attributes;
+  },
+});
 
 const typeOptions = [
   "park",
@@ -1200,6 +1216,10 @@ onBeforeUnmount(() => {
               />
             </UFormField>
           </div>
+          <LocationHazardFields
+            v-if="!showFeatures && !readonly"
+            v-model="hazardStates"
+          />
         </div>
       </template>
 
@@ -1615,6 +1635,11 @@ onBeforeUnmount(() => {
             />
           </UFormField>
         </div>
+        <LocationHazardFields
+          v-if="!readonly"
+          v-model="hazardStates"
+          class="mt-4"
+        />
       </template>
 
       <template #reviews>

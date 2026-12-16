@@ -111,6 +111,19 @@ The URL's `mode=map|list` selects alternative full-screen presentations. Switchi
 preserves shared query/filters and remembers the map bounds for returning to Map;
 panning the map does not narrow or reset the paginated list. Opening details
 retains search state.
+Off-leash choices are alternatives: selecting “partly” alone does not include
+“everywhere”; selecting both does. Each hazard (including horse and BMX/MTB
+activity) supports with, confirmed without, and no preference. Unknown is a
+stored state, not a filter choice: places with that state are excluded by an
+active filter for the hazard but remain visible with no preference.
+Without an explicit state, matching stored tags, warnings or point kinds count
+as present; missing data stays unknown. An explicit absence matches "without"
+only if none of that evidence remains. A conflicting location does not match
+either choice for that hazard, but can still appear without that filter.
+Searching never edits or removes stored evidence. The location form records the
+explicit state in `attributes.hazards`. A reference location sorts the
+list nearest-first without a radius, with missing coordinates last. The radius
+and viewport still limit map searches, not list results.
 URL values take precedence over old local-storage filter preferences. Unknown
 enum values are ignored. Lists use cursor pagination with automatic loading near
 the bottom of the scroll container. Loading stops when no cursor remains or a
