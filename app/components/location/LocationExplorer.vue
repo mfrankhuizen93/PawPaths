@@ -17,6 +17,7 @@ import LocationSearchToolbar from "~/components/location/LocationSearchToolbar.v
 import LocationSearchResults from "~/components/location/LocationSearchResults.vue";
 import LocationSearchCard from "~/components/location/LocationSearchCard.vue";
 import LocationNavigation from "~/components/location/LocationNavigation.vue";
+import LocationShareButton from "~/components/location/LocationShareButton.vue";
 import AppDrawer from "~/components/drawer/AppDrawer.vue";
 import AppDrawerActions from "~/components/drawer/AppDrawerActions.vue";
 import {
@@ -665,12 +666,17 @@ watch(
             </UDropdownMenu>
           </div>
 
-          <div class="flex gap-3 overflow-x-auto pb-1">
+          <div class="flex flex-wrap items-start gap-3 pb-1">
             <LocationNavigation
               :key="selectedLocation.id"
               :points="selectedLocation.coordinatePoints"
               :general-location="selectedLocation"
               :label="dutchLabels ? 'Navigeer' : 'Navigate'"
+            />
+            <LocationShareButton
+              :key="`share-${selectedLocation.id}`"
+              :location="selectedLocation"
+              :dutch-labels="dutchLabels"
             />
             <UButton
               color="neutral"
