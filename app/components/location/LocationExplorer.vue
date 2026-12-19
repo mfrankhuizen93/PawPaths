@@ -17,6 +17,7 @@ import LocationSearchToolbar from "~/components/location/LocationSearchToolbar.v
 import LocationSearchResults from "~/components/location/LocationSearchResults.vue";
 import LocationSearchCard from "~/components/location/LocationSearchCard.vue";
 import LocationNavigation from "~/components/location/LocationNavigation.vue";
+import LocationShareButton from "~/components/location/LocationShareButton.vue";
 import AppDrawer from "~/components/drawer/AppDrawer.vue";
 import AppDrawerActions from "~/components/drawer/AppDrawerActions.vue";
 import {
@@ -25,10 +26,6 @@ import {
 } from "#shared/utils/location-permissions";
 
 const route = useRoute();
-const sharedRouteId = computed(() => {
-  const value = route.query[walkingRouteQueryKey];
-  return typeof value === "string" && value ? value : undefined;
-});
 const dutchLabels = useState("walking-area-dutch-labels", () => {
   const language = import.meta.server
     ? useRequestHeader("accept-language")?.split(",")[0]
@@ -338,7 +335,6 @@ function closeLocationDrawer() {
   }
   const query = { ...route.query };
   delete query.location;
-  delete query[walkingRouteQueryKey];
   void router.replace({ path: "/search", query });
 }
 
@@ -670,12 +666,17 @@ watch(
             </UDropdownMenu>
           </div>
 
-          <div class="flex gap-3 overflow-x-auto pb-1">
+          <div class="flex flex-wrap items-start gap-3 pb-1">
             <LocationNavigation
               :key="selectedLocation.id"
               :points="selectedLocation.coordinatePoints"
               :general-location="selectedLocation"
               :label="dutchLabels ? 'Navigeer' : 'Navigate'"
+            />
+            <LocationShareButton
+              :key="`share-${selectedLocation.id}`"
+              :location="selectedLocation"
+              :dutch-labels="dutchLabels"
             />
             <UButton
               color="neutral"
@@ -705,7 +706,6 @@ watch(
         <LazyAppLocationForm
           v-else-if="selectedLocation"
           :public-location="selectedLocation"
-          :shared-route-id="sharedRouteId"
           :dutch-labels="dutchLabels"
           v-model="changeForm"
           :can-generate-description="isAdmin"

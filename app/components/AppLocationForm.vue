@@ -23,7 +23,6 @@ import AppPhotoLanes from "~/components/AppPhotoLanes.vue";
 const props = withDefaults(
   defineProps<{
     publicLocation?: LocationListItem;
-    sharedRouteId?: string;
     dutchLabels?: boolean;
     error?: string;
     canGenerateDescription?: boolean;
@@ -1085,7 +1084,6 @@ onBeforeUnmount(() => {
   <LocationAreaTabs
     v-if="readonly && publicLocation"
     :location="publicLocation"
-    :shared-route-id="sharedRouteId"
     :dutch-labels="dutchLabels"
     :markers="mapMarkers"
   >

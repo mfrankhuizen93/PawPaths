@@ -7,7 +7,6 @@ import { transformSync } from "esbuild";
 import { createSSRApp, computed, defineComponent, h } from "vue";
 import { renderToString } from "vue/server-renderer";
 import coordinates from "../shared/utils/location-coordinates.ts";
-import locationRoute from "../shared/utils/location-route.ts";
 import markdownText from "../shared/utils/markdown-text.ts";
 
 const require = createRequire(import.meta.url);
@@ -109,18 +108,17 @@ test("the shared location form selects the renderer only in readonly mode", asyn
 });
 
 test("the public area overview renders safe Markdown, and only Kaart mounts the map", async () => {
-  let active;
+  let active = "overview";
   const area = await loadComponent("location/LocationAreaTabs", {
     "#shared/utils/location-coordinates": coordinates,
-    "#shared/utils/location-route": locationRoute,
     "~/components/common/AppTabs.vue": defineComponent({
-      props: ["items", "scrollPanel", "modelValue"],
+      props: ["items", "scrollPanel"],
       setup(props, { slots }) {
         assert.deepEqual(
           props.items.map((item) => item.label),
           ["Overview", "Map", "Routes", "Reviews"],
         );
-        return () => h("section", slots[active ?? props.modelValue]?.());
+        return () => h("section", slots[active]?.());
       },
     }),
     "~/components/common/AppEmptyState.vue": defineComponent({
@@ -136,29 +134,16 @@ test("the public area overview renders safe Markdown, and only Kaart mounts the 
     photos: [],
     routes: [],
   };
-  const renderPanel = (markers = [], props = {}) => {
-    const app = createSSRApp(area, { location, markers, ...props });
+  const renderPanel = (markers = []) => {
+    const app = createSSRApp(area, { location, markers });
     for (const name of [
       "AppLocationPointList",
       "AppLocationPointPicker",
+      "UButton",
       "NuxtLink",
     ]) {
       app.component(name, defineComponent({ render: () => h("aside", name) }));
     }
-    app.component(
-      "UButton",
-      defineComponent({
-        props: ["label", "to"],
-        setup:
-          (p, { attrs }) =>
-          () =>
-            h(
-              p.to ? "a" : "button",
-              { ...attrs, ...(p.to ? { href: p.to } : {}) },
-              p.label,
-            ),
-      }),
-    );
     return renderToString(app);
   };
   const overview = await renderPanel();
@@ -177,25 +162,4 @@ test("the public area overview renders safe Markdown, and only Kaart mounts the 
   assert.match(await renderPanel([marker]), /AppLocationPointPicker/);
   active = "routes";
   assert.match(await renderPanel(), /No routes recorded/);
-  active = undefined;
-  const withRoutes = {
-    ...location,
-    routes: [
-      { id: "blue", name: "Blue loop", url: "https://example.com/blue" },
-      { id: "green", name: "Green loop", url: "" },
-    ],
-  };
-  const shared = await renderPanel([], {
-    location: withRoutes,
-    sharedRouteId: "green",
-  });
-  assert.match(shared, /aria-current="true"[^>]*>[\s\S]*?Green loop/);
-  for (const name of ["Blue loop", "Green loop"])
-    assert.match(shared, new RegExp(`aria-label="Share route: ${name}"`));
-  assert.match(shared, /href="https:\/\/example.com\/blue"/);
-  assert.doesNotMatch(shared, /<strong[^>]*>River walk/);
-  assert.match(
-    await renderPanel([], { location: withRoutes, sharedRouteId: "gone" }),
-    /This shared route is no longer available/,
-  );
 });

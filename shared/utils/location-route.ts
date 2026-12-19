@@ -1,5 +1,3 @@
-export const walkingRouteQueryKey = "routeId";
-
 type LocationRouteInput =
   | string
   | {
@@ -31,12 +29,4 @@ export function getLocationSlug(location: LocationRouteInput) {
 
 export function getLocationPath(location: LocationRouteInput) {
   return `/location/${getLocationSlug(location)}`;
-}
-
-export function getWalkingRoutePath(
-  location: LocationRouteInput,
-  routeId: string,
-) {
-  const query = new URLSearchParams({ [walkingRouteQueryKey]: routeId });
-  return `${getLocationPath(location)}?${query}`;
 }
