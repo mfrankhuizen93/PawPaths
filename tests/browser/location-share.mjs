@@ -27,14 +27,26 @@ const browser = await chromium.launch({
 });
 try {
   for (const [width, locale] of [
+    [320, "nl-NL"],
     [390, "nl-NL"],
     [1440, "en-US"],
   ]) {
     const page = await browser.newPage({
       viewport: { width, height: 844 },
       locale,
+      reducedMotion: "reduce",
     });
     const nl = locale === "nl-NL";
+    const multipleDestinations = width === 390;
+    const fixture = multipleDestinations
+      ? {
+          ...location,
+          coordinatePoints: [
+            { id: "p1", kind: "parking", latitude: 52.3, longitude: 4.9 },
+            { id: "p2", kind: "entrance", latitude: 52.31, longitude: 4.91 },
+          ],
+        }
+      : location;
     page.setDefaultTimeout(12_000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -71,9 +83,9 @@ try {
       return request.fulfill({
         json:
           path === `/api/locations/${location.slug}`
-            ? location
+            ? fixture
             : path === "/api/locations"
-              ? { items: [location], total: 1, limit: 20, nextCursor: null }
+              ? { items: [fixture], total: 1, limit: 20, nextCursor: null }
               : path === "/api/auth/get-session"
                 ? null
                 : {},
@@ -93,19 +105,31 @@ try {
         ),
     );
     const dialog = page.getByRole("dialog");
-    const navigate = dialog.getByRole("link", {
-      name: nl ? "Navigeer" : "Navigate",
-      exact: true,
-    });
+    const navigate = dialog.getByRole(
+      multipleDestinations ? "button" : "link",
+      {
+        name: nl ? "Navigeer" : "Navigate",
+        exact: true,
+      },
+    );
     const share = dialog.getByRole("button", {
       name: nl ? "Deel locatie" : "Share location",
       exact: true,
     });
     await share.waitFor();
     assert.equal((await share.textContent()).trim(), "");
-    const bounds = await share.boundingBox();
-    assert.equal(bounds.width >= 44 && bounds.height >= 44, true);
-    assert.ok(bounds.x > (await navigate.boundingBox()).x);
+    await share.scrollIntoViewIfNeeded();
+    const [bounds, navBounds] = await Promise.all([
+      share.boundingBox(),
+      navigate.boundingBox(),
+    ]);
+    assert.ok(bounds && navBounds);
+    assert.ok(Math.abs(bounds.height - navBounds.height) < 1, "same height");
+    assert.ok(Math.abs(bounds.y - navBounds.y) < 1, "same top edge");
+    assert.ok(Math.abs(bounds.width - bounds.height) < 1, "compact square");
+    assert.ok(bounds.width >= 24, "usable icon tap target");
+    const gap = bounds.x - (navBounds.x + navBounds.width);
+    assert.ok(gap > 0 && gap <= 16, `directly beside Navigate: ${gap}px`);
     const url = `${origin}/location/fixture-park`;
     await share.click();
     assert.deepEqual(await page.evaluate(() => window.shares[0]), {
@@ -131,6 +155,12 @@ try {
     });
     assert.equal(await fallback.inputValue(), url);
     assert.equal(await fallback.getAttribute("readonly"), "");
+    if (multipleDestinations) {
+      await navigate.click();
+      await page
+        .getByRole("heading", { name: "Choose a destination" })
+        .waitFor();
+    }
     assert.deepEqual(errors, []);
     console.log(`Location sharing passed at ${width}px (${locale})`);
     await page.close();

@@ -70,6 +70,7 @@ onMounted(() => {
   />
   <AppDrawer
     v-model:open="open"
+    class="contents"
     title="Choose a destination"
     description="Select a recorded entrance or parking point for navigation."
   >

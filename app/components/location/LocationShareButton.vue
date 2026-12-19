@@ -52,7 +52,8 @@ async function shareLocation() {
       :aria-label="dutchLabels ? 'Deel locatie' : 'Share location'"
       :title="dutchLabels ? 'Deel locatie' : 'Share location'"
       :loading="sharing"
-      class="size-11 shrink-0 justify-center"
+      square
+      class="shrink-0 justify-center"
       @click="shareLocation"
     />
     <label v-if="manualLink" class="text-muted order-last w-full text-sm">
