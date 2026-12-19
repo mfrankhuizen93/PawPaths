@@ -1,3 +1,5 @@
+import type { TravelMode } from "../utils/travel-mode";
+
 export const userRoles = ["user", "maintainer", "admin"] as const;
 export const navigationAppPreferences = [
   "device",
@@ -17,6 +19,7 @@ export type AuthUser = {
   image: string | null;
   role: UserRole;
   navigationAppPreference: NavigationAppPreference;
+  travelMode?: TravelMode;
   createdAt: string;
   updatedAt: string;
 };

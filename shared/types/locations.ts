@@ -72,6 +72,7 @@ export type LocationRoute = {
 };
 
 export type LocationListItem = {
+  travelSeconds?: number | null;
   id: string;
   slug: string;
   sourceUrl?: string | null;

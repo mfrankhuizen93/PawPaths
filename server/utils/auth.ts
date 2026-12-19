@@ -1,3 +1,7 @@
+import {
+  isTravelMode,
+  normalizeTravelMode,
+} from "../../shared/utils/travel-mode";
 import { type Db, MongoClient, ObjectId } from "mongodb";
 import { betterAuth } from "better-auth";
 import { admin } from "better-auth/plugins";
@@ -27,6 +31,7 @@ type BetterAuthUserDocument = {
   image?: string | null;
   role?: UserRole | string | null;
   navigationAppPreference?: NavigationAppPreference | string | null;
+  travelMode?: string | null;
   createdAt: Date | string;
   updatedAt: Date | string;
 };
@@ -228,6 +233,7 @@ function toAuthUser(user: BetterAuthUserDocument): AuthUser {
     navigationAppPreference: toNavigationAppPreference(
       user.navigationAppPreference,
     ),
+    travelMode: normalizeTravelMode(user.travelMode),
     createdAt: toDateString(user.createdAt),
     updatedAt: toDateString(user.updatedAt),
   };
@@ -281,6 +287,17 @@ export const auth = betterAuth({
     client: mongoClient,
     transaction: false,
   }),
+  user: {
+    additionalFields: {
+      travelMode: {
+        type: "string",
+        required: false,
+        defaultValue: "car",
+        // Only the validated PawPaths profile handler may change this field.
+        input: false,
+      },
+    },
+  },
   account: getAccountOptions(),
   emailAndPassword: {
     enabled: true,
@@ -435,17 +452,33 @@ export async function updateCurrentUserProfile(
   event: H3Event,
   payload: {
     navigationAppPreference?: unknown;
+    travelMode?: unknown;
   },
 ) {
   const currentUser = await requireCurrentUser(event);
-  const navigationAppPreference = toNavigationAppPreference(
-    payload.navigationAppPreference,
-  );
+  if (payload.travelMode !== undefined && !isTravelMode(payload.travelMode)) {
+    throw createError({
+      statusCode: 400,
+      statusMessage: "Invalid travel mode.",
+    });
+  }
+  const preferences = {
+    ...(payload.navigationAppPreference !== undefined
+      ? {
+          navigationAppPreference: toNavigationAppPreference(
+            payload.navigationAppPreference,
+          ),
+        }
+      : {}),
+    ...(isTravelMode(payload.travelMode)
+      ? { travelMode: payload.travelMode }
+      : {}),
+  };
 
   if (currentUser.id.startsWith("dev-")) {
     return {
       ...currentUser,
-      navigationAppPreference,
+      ...preferences,
       updatedAt: new Date().toISOString(),
     };
   }
@@ -456,7 +489,7 @@ export async function updateCurrentUserProfile(
     getUserIdQuery(currentUser.id),
     {
       $set: {
-        navigationAppPreference,
+        ...preferences,
         updatedAt: new Date(),
       },
     },
