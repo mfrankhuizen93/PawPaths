@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import {
+  normalizeTravelMode,
+  travelModeOptions,
+  type TravelMode,
+} from "#shared/utils/travel-mode";
 import type { NavigationAppPreference } from "#shared/types/auth";
 
 const route = useRoute();
@@ -16,6 +21,7 @@ const profileForm = reactive({
   name: "",
   image: null as string | null,
   navigationAppPreference: "device" as NavigationAppPreference,
+  travelMode: "car" as TravelMode,
 });
 
 const navigationAppOptions = [
@@ -124,6 +130,7 @@ async function saveProfile() {
       name: profileForm.name.trim() || user.value?.name,
       image: profileForm.image,
       navigationAppPreference: profileForm.navigationAppPreference,
+      travelMode: profileForm.travelMode,
     });
     toast.add({
       title: "Profile saved",
@@ -161,6 +168,7 @@ watch(
   (currentUser) => {
     profileForm.name = currentUser?.name ?? "";
     profileForm.image = currentUser?.image ?? null;
+    profileForm.travelMode = normalizeTravelMode(currentUser?.travelMode);
     profileForm.navigationAppPreference =
       currentUser?.navigationAppPreference ?? "device";
   },
@@ -240,6 +248,17 @@ onMounted(() => {
         class="w-full"
         :items="navigationAppOptions"
         placeholder="Choose an app"
+      />
+    </UFormField>
+
+    <UFormField
+      label="Preferred travel mode"
+      description="Uses this mode to estimate travel times in search. The default is car."
+    >
+      <USelect
+        v-model="profileForm.travelMode"
+        :items="[...travelModeOptions]"
+        class="w-full"
       />
     </UFormField>
 

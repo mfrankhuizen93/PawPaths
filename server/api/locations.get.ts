@@ -237,7 +237,7 @@ function getRatingValuesExpression(): MongoFilter {
   };
 }
 
-function buildRatingFieldsStage(): PipelineStage {
+export function buildRatingFieldsStage(): PipelineStage {
   const ratingValues = {
     $let: {
       vars: { ratings: getRatingValuesExpression() },
@@ -282,7 +282,9 @@ function buildRatingFieldsStage(): PipelineStage {
   };
 }
 
-function buildProjection(options: { compact?: boolean } = {}): MongoFilter {
+export function buildProjection(
+  options: { compact?: boolean } = {},
+): MongoFilter {
   const sharedProjection: MongoFilter = {
     _id: 1,
     id: { $toString: "$_id" },
@@ -421,7 +423,7 @@ function buildCursorMatchStage(
   };
 }
 
-function normalizeWarnings(
+export function normalizeWarnings(
   items: RawLocationItem[],
   includeReviews: boolean,
 ): LocationsResponse["items"] {

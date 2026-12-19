@@ -69,6 +69,7 @@ const filterCount = computed(
           />
         </div>
       </div>
+      <slot name="sort" />
       <p class="text-muted text-sm" role="status">
         {{ resultCount }}
         {{ resultCount === 1 ? "location" : "locations" }} shown{{

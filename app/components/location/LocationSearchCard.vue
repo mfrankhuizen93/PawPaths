@@ -78,6 +78,16 @@ const detailLink = computed(() => {
           }}
         </span>
         <span
+          v-if="location.travelSeconds !== undefined"
+          class="text-muted block text-sm font-normal"
+        >
+          {{
+            location.travelSeconds === null
+              ? "Travel time unavailable"
+              : `About ${Math.max(1, Math.round(location.travelSeconds / 60))} min away`
+          }}
+        </span>
+        <span
           v-if="location.characteristics?.length"
           class="mt-2 flex flex-wrap gap-1"
         >

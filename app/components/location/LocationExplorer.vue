@@ -135,6 +135,21 @@ const searchMode = computed({
   },
 });
 const previewLocation = ref<LocationListItem | null>(null);
+const {
+  enabled: travelEnabled,
+  mode: travelMode,
+  origin: travelOrigin,
+  label: travelOriginLabel,
+  items: travelItems,
+  displayed: travelDisplayed,
+  hasMore: travelHasMore,
+  pending: travelPending,
+  error: travelError,
+  clear: clearTravelSort,
+  retry: retryTravelSort,
+  loadMore: loadMoreTravelItems,
+} = useLocationTravel(searchMode, activeFilters);
+
 const mapResults = ref<LocationsResponse | null>(null);
 function setSearchBounds(bounds: SearchBounds) {
   if (
@@ -150,12 +165,12 @@ function setSearchBounds(bounds: SearchBounds) {
 const displayedCount = computed(() =>
   searchMode.value === "map"
     ? (mapResults.value?.items.length ?? locations.value.length)
-    : locations.value.length,
+    : (travelDisplayed.value?.length ?? locations.value.length),
 );
 const displayedTotal = computed(() =>
   searchMode.value === "map"
     ? (mapResults.value?.total ?? total.value)
-    : total.value,
+    : (travelItems.value?.length ?? total.value),
 );
 const loadingMore = ref(false);
 const loadMoreError = ref("");
@@ -582,9 +597,26 @@ watch(
       :total="displayedTotal"
       :truncated="searchMode === 'map' && mapResults?.metadata.truncated"
       @add="openAddLocation"
+    >
+      <template v-if="searchMode === 'list'" #sort>
+        <LocationTravelSort
+          :applied="Boolean(travelItems)"
+          :enabled="travelEnabled"
+          :mode="travelMode"
+          :origin="travelOriginLabel"
+          @select="travelOrigin = $event"
+          @clear="clearTravelSort"
+        />
+      </template>
+    </LocationSearchToolbar>
+    <UAlert
+      v-if="searchMode === 'list' && travelError"
+      :title="travelError"
+      color="warning"
+      :actions="[{ label: 'Retry travel times', onClick: retryTravelSort }]"
     />
     <UAlert
-      v-if="error || selectedLocationError"
+      v-if="(error && !travelItems) || selectedLocationError"
       :title="selectedLocationError || 'Could not load locations'"
       color="error"
       :actions="[{ label: 'Retry', onClick: () => refresh() }]"
@@ -592,13 +624,13 @@ watch(
     <div class="relative min-h-0 flex-1">
       <LocationSearchResults
         v-if="searchMode === 'list'"
-        v-show="!error"
-        :locations="locations"
-        :pending="pending"
-        :more="Boolean(nextCursor)"
-        :loading-more="loadingMore"
-        :load-more-error="loadMoreError"
-        :load-more="loadMoreLocations"
+        v-show="!error || travelItems"
+        :locations="travelDisplayed ?? locations"
+        :pending="travelPending || (!travelItems && pending)"
+        :more="travelItems ? travelHasMore : Boolean(nextCursor)"
+        :loading-more="!travelItems && loadingMore"
+        :load-more-error="travelItems ? '' : loadMoreError"
+        :load-more="travelItems ? loadMoreTravelItems : loadMoreLocations"
         @clear="clearSearch"
       />
       <ClientOnly v-else>

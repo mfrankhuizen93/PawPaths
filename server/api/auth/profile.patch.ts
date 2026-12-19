@@ -7,6 +7,7 @@ export default defineEventHandler(async (event) => {
   return {
     user: await updateCurrentUserProfile(event, {
       navigationAppPreference: body?.navigationAppPreference,
+      travelMode: body?.travelMode,
     }),
   };
 });

@@ -1,3 +1,7 @@
+import {
+  normalizeTravelMode,
+  type TravelMode,
+} from "#shared/utils/travel-mode";
 import { createAuthClient } from "better-auth/vue";
 import { authClient } from "~/utils/auth-client";
 import type {
@@ -55,6 +59,7 @@ function toAuthUser(user: BetterAuthSession["user"]): AuthUser {
     )
       ? (user.navigationAppPreference as NavigationAppPreference)
       : "device",
+    travelMode: normalizeTravelMode(user.travelMode),
     createdAt: String(user.createdAt ?? new Date().toISOString()),
     updatedAt: String(user.updatedAt ?? new Date().toISOString()),
   };
@@ -146,6 +151,7 @@ export function useAuth() {
     name?: string;
     image?: string | null;
     navigationAppPreference?: NavigationAppPreference;
+    travelMode?: TravelMode;
   }) {
     const result = (await getRequestAuthClient().updateUser({
       name: payload.name,
@@ -154,11 +160,12 @@ export function useAuth() {
 
     assertAuthResult(result);
 
-    if (payload.navigationAppPreference) {
+    if (payload.navigationAppPreference || payload.travelMode) {
       const response = await $fetch<{ user: AuthUser }>("/api/auth/profile", {
         method: "PATCH",
         body: {
           navigationAppPreference: payload.navigationAppPreference,
+          travelMode: payload.travelMode,
         },
       });
       user.value = response.user;
