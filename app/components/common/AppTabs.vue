@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { TabsItem } from "@nuxt/ui/components/Tabs.vue";
 
+const selected = defineModel<string | number>();
+
 defineProps<{
   items: TabsItem[];
   scrollPanel?: boolean;
@@ -9,6 +11,7 @@ defineProps<{
 
 <template>
   <UTabs
+    v-model="selected"
     :items="items"
     class="flex h-full min-h-0 w-full min-w-0"
     color="neutral"

@@ -25,6 +25,10 @@ import {
 } from "#shared/utils/location-permissions";
 
 const route = useRoute();
+const sharedRouteId = computed(() => {
+  const value = route.query[walkingRouteQueryKey];
+  return typeof value === "string" && value ? value : undefined;
+});
 const dutchLabels = useState("walking-area-dutch-labels", () => {
   const language = import.meta.server
     ? useRequestHeader("accept-language")?.split(",")[0]
@@ -334,6 +338,7 @@ function closeLocationDrawer() {
   }
   const query = { ...route.query };
   delete query.location;
+  delete query[walkingRouteQueryKey];
   void router.replace({ path: "/search", query });
 }
 
@@ -700,6 +705,7 @@ watch(
         <LazyAppLocationForm
           v-else-if="selectedLocation"
           :public-location="selectedLocation"
+          :shared-route-id="sharedRouteId"
           :dutch-labels="dutchLabels"
           v-model="changeForm"
           :can-generate-description="isAdmin"
